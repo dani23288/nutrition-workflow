@@ -94,7 +94,10 @@ test('retains Hebrew, mixed and English phrases and flags missing amounts', asyn
   assert.equal(response.status, 200);
   const result = await response.json();
   assert.deepEqual(result.items.map(food => food.needsClarification), [false, true, false, true]);
-  assert.deepEqual(result.items.map(({ needsClarification, ...food }) => food), items);
+  assert.deepEqual(result.items.map(food => food.clarificationQuestion), [
+    null, 'Does 70 g of avocado look right?', null, 'How many grams of salad did you have?',
+  ]);
+  assert.deepEqual(result.items.map(({ needsClarification, clarificationQuestion, ...food }) => food), items);
   const request = requests.at(-1);
   assert.match(requestUrl, /models\/gemini-test-model:generateContent/);
   assert.equal(request.contents[0].parts[0].text, text);
@@ -105,9 +108,14 @@ test('retains Hebrew, mixed and English phrases and flags missing amounts', asyn
 
 test('sends the image inline and only accepts inferred or unknown photo amounts', async () => {
   const item = { ...rice, originalText: null, amountSource: 'estimated' };
-  respondWith(JSON.stringify({ items: [item] }));
+  const unknown = { ...item, name: 'tofu', grams: null, amountSource: 'unknown' };
+  respondWith(JSON.stringify({ items: [item, unknown] }));
   const response = await upload(png);
   assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).items, [
+    { ...item, needsClarification: false, clarificationQuestion: null },
+    { ...unknown, needsClarification: true, clarificationQuestion: 'How many grams of tofu did you have?' },
+  ]);
   assert.deepEqual(requests.at(-1).contents[0].parts[0].inlineData,
     { data: png.toString('base64'), mimeType: 'image/png' });
   respondWith(JSON.stringify({ items: [{ ...item, amountSource: 'stated' }] }));

@@ -47,14 +47,11 @@ function Ingredients({ items }: { items: Ingredient[] }) {
             <div>
               <strong>{item.name}</strong>
               {item.originalText && <small dir="auto">{item.originalText}</small>}
+              {item.clarificationQuestion && <small className="review">{item.clarificationQuestion}</small>}
             </div>
             <div className="amount">
               {item.grams === null ? 'Amount unknown' : <strong>{item.grams} g</strong>}
-              <small className={item.needsClarification ? 'review' : ''}>
-                {item.grams === null ? 'Add a portion to your description' :
-                  item.amountSource === 'estimated' ? 'Estimated' : 'Stated'}
-                {item.confidence === 'low' && item.grams !== null && ' · Check amount'}
-              </small>
+              {item.grams !== null && <small>{item.amountSource === 'estimated' ? 'Estimated' : 'Stated'}</small>}
             </div>
           </li>
         ))}
