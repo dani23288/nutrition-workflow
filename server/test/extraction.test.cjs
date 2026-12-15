@@ -1,6 +1,7 @@
 const { before, after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
+const { json } = require('node:stream/consumers');
 const { NestFactory } = require('@nestjs/core');
 const { environment } = require('../src/environment');
 const { providerException } = require('../src/extraction.errors');
@@ -13,10 +14,7 @@ const requests = [];
 let requestUrl;
 const provider = createServer(async (req, res) => {
   requestUrl = req.url;
-  let body = '';
-  req.setEncoding('utf8');
-  for await (const chunk of req) body += chunk;
-  requests.push(JSON.parse(body));
+  requests.push(await json(req));
   res.writeHead(reply.status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(reply.body));
 });

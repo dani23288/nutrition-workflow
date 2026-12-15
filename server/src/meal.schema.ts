@@ -4,6 +4,10 @@ export const descriptionSchema = z.strictObject({
   text: z.string().trim().min(1).max(2000),
 });
 
+export type MealInput =
+  | z.infer<typeof descriptionSchema>
+  | { inlineData: { mimeType: string; data: string } };
+
 // Multer puts the photo in a separate field. Its accompanying form body must be empty.
 export const photoBodySchema = z.strictObject({});
 

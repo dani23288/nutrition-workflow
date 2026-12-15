@@ -3,9 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Environment } from './environment';
 import { extractionErrors, providerException } from './extraction.errors';
-import type { MealInput } from './extraction.types';
 import { instructions, responseJsonSchema } from './gemini.prompt';
-import type { Meal } from './meal.schema';
+import type { Meal, MealInput } from './meal.schema';
 import { parseMeal } from './parse-meal';
 
 @Injectable()
