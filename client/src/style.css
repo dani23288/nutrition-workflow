@@ -1,22 +1,89 @@
+* { box-sizing: border-box; }
 body {
   margin: 0;
   min-height: 100svh;
-  display: grid;
-  place-items: center;
   font: 1rem/1.5 system-ui, sans-serif;
   color: #173c32;
   background: #f4f6ef;
 }
-main { padding: 2rem; }
-small { letter-spacing: .15em; font-weight: 700; }
-h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1; margin: .5em 0; }
+main { width: min(42rem, 91%); margin: auto; padding: 2rem 0 4rem; }
+header, .brand, .health, .actions, li { display: flex; align-items: center; gap: .65rem; }
+header, .actions, li { justify-content: space-between; }
+header { border-bottom: 1px solid #d5ded2; padding-bottom: 1.25rem; }
+.brand { font-weight: 700; letter-spacing: -.035em; }
+.sprout { width: 1.5rem; height: 1.5rem; position: relative; }
+.sprout::before, .sprout::after {
+  content: ""; position: absolute; bottom: 0; width: 47%; height: 70%;
+  background: #175944; border-radius: 0 100% 0 100%;
+}
+.sprout::after { right: 0; height: 90%; transform: scaleX(-1); background: #7da44c; }
+.health, small { font-size: .85rem; color: #51695f; }
+.health { text-align: right; gap: .25rem; }
+.health button { font-size: 1.3rem; padding: .25rem; }
+h1, h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.045em; line-height: 1.1; }
+h1 { font-size: clamp(2.5rem, 7vw, 4rem); margin: clamp(2rem, 10vh, 6rem) 0 .75rem; }
+h2 { font-size: 2rem; margin: 0 0 1rem; }
+p { margin: 0 0 1.75rem; color: #51695f; }
+form, section {
+  padding: clamp(1rem, 4vw, 1.625rem);
+  border: 1px solid #dce4d9;
+  background: white;
+  border-radius: 1.5rem;
+  box-shadow: 0 8px 30px #183d3008;
+}
+fieldset, ul { min-width: 0; padding: 0; border: 0; margin: 0; }
+button, textarea { color: inherit; font: inherit; }
 button {
-  background: #175944;
-  color: white;
+  background: transparent;
   border: 0;
   border-radius: 2rem;
-  padding: .75rem 1.25rem;
-  font: inherit;
+  padding: .7rem 1.25rem;
+  font-weight: 600;
   cursor: pointer;
 }
-button:disabled { opacity: .6; cursor: wait; }
+button:disabled { opacity: .65; cursor: default; }
+.switch { display: inline-flex; padding: .25rem; background: #f0f3ed; border-radius: 2rem; }
+.switch button { font-size: .92rem; padding: .5rem 1rem; }
+button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #183d3026; }
+textarea, .upload {
+  display: block;
+  border: 1px solid #cdd8ce;
+  padding: 1rem;
+  border-radius: 1rem;
+  width: 100%;
+  min-height: 10rem;
+  margin: 1.25rem 0;
+  font-size: 1.1rem;
+  resize: vertical;
+}
+textarea::placeholder { color: #6e7c76; }
+.upload {
+  position: relative;
+  border-style: dashed;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+  background: #fafbf8;
+}
+.upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.upload img { max-width: 100%; max-height: 12rem; border-radius: .5rem; }
+:focus-visible, .upload:focus-within { outline: 2px solid #307b60; outline-offset: 3px; }
+.submit { background: #175944; color: white; }
+.submit:hover:enabled { background: #103d30; }
+.submit span { margin-left: .5rem; }
+[role="alert"] { margin: 1rem 0 0; color: #9c3523; }
+section { margin-top: 1rem; }
+li { border-top: 1px solid #e2e8df; padding: .9rem 0; overflow-wrap: anywhere; }
+li:last-child { padding-bottom: 0; }
+li small { display: block; }
+.amount { text-align: right; }
+.review { color: #925306; }
+@media (max-width: 520px) {
+  main { padding-top: 1rem; }
+  .actions { align-items: stretch; flex-direction: column; }
+  .health { font-size: .75rem; }
+  .brand { font-size: .9rem; }
+}
