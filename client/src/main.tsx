@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { Ingredient } from '../../server/src/meal.schema';
+import { photoAccept, photoError } from '../../server/src/photo-policy';
 import './style.css';
-
-type Ingredient = {
-  name: string;
-  originalText: string | null;
-  grams: number | null;
-  amountSource: 'stated' | 'estimated' | 'unknown';
-  confidence: 'high' | 'medium' | 'low';
-  needsClarification: boolean;
-};
 
 function ApiStatus() {
   const [status, setStatus] = useState('Checking API…');
@@ -99,18 +92,15 @@ function App() {
     if (busy) return;
     clearResult();
     const body = new FormData();
-    if (mode === 'photo' && photo) {
-      if (photo.size > 8 * 1024 * 1024) {
-        setError('Choose a photo up to 8 MB.');
-        return;
-      }
+    if (mode === 'photo') {
+      if (!photo) return;
       body.append('photo', photo);
     } else {
       body.append('text', text.trim());
     }
     setBusy(true);
     try {
-      // Give the API time to return its own timeout message after Gemini's 30-second limit.
+      // Allow time for the server to return a provider timeout before giving up locally.
       const response = await fetch('/api/meals/extract', {
         method: 'POST', body, signal: AbortSignal.timeout(35_000),
       });
@@ -159,17 +149,22 @@ function App() {
           ) : (
             <label className="upload">
               <input type="file" aria-label="Meal photo"
-                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                accept={photoAccept}
                 onChange={event => {
                   const file = event.target.files?.[0];
                   if (!file) return;
                   clearResult();
                   setPreview('');
-                  setPhoto(file);
+                  const problem = photoError(file.name, file.type, file.size);
+                  setPhoto(problem ? undefined : file);
+                  if (problem) {
+                    event.target.value = '';
+                    setError(problem);
+                  }
                 }} />
               {preview && <img src={preview} alt="" onError={() => setPreview('')} />}
               <strong>{photo ? 'Change photo' : 'Choose a photo'}</strong>
-              <small>{photo?.name ?? 'JPEG, PNG, WebP, HEIC or HEIF · Up to 8 MB'}</small>
+              <small>{photo?.name ?? `${photoAccept} · Up to 8 MB`}</small>
             </label>
           )}
           <div className="actions">

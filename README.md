@@ -8,6 +8,8 @@ Use Node.js 22.12+ and npm. Open two PowerShell terminals at the repository root
 
 For live estimates, create `server/.env` from [the example](server/.env.example) if needed. Set `GEMINI_API_KEY` to a [Google AI Studio key](https://aistudio.google.com/apikey) for a free-tier project with billing disabled. Restart the API after editing the file. The health check and offline tests work without a key.
 
+Nest's `ConfigService` reads `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) and `GEMINI_TIMEOUT_MS` (default `30000`) from the same file. The browser waits 35 seconds for the API response.
+
 **Terminal 1 — API**
 
 ```powershell
@@ -31,6 +33,10 @@ The Vite development proxy forwards /api to http://127.0.0.1:3000. Test the API 
 ## Ingredient extraction
 
 `POST /api/meals/extract` accepts a JSON or multipart `text` field (1–2,000 characters) or a multipart `photo` file (JPEG, PNG, WebP, HEIC or HEIF up to 8 MiB). The response contains `items` with English names, original text for typed entries, grams, amount source, confidence and a clarification flag. Unknown weights are null. A quota error returns HTTP 429.
+
+Edit [the Zod schema](server/src/meal.schema.ts) to change ingredient fields. Both Gemini's JSON schema and the client's ingredient type derive from it. Keep [the prompt](server/src/gemini.prompt.ts) and [cross-field checks](server/src/parse-meal.ts) aligned when changing what a field means.
+
+The [photo policy](server/src/photo-policy.ts) lists accepted extensions and MIME types. The API also inspects the file signature. JPEG uploads require a `.jpg` or `.jpeg` filename, including JPEGs with a JFIF header.
 
 Run `npm.cmd test` in `server` to exercise the endpoint and SDK against a local Gemini stand-in. The tests cover input validation, sample outputs and error handling. Check recognition quality separately with live examples.
 

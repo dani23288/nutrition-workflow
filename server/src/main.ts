@@ -1,6 +1,8 @@
 import 'reflect-metadata';
 import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { ConfigModule } from '@nestjs/config';
+import { environment } from './environment';
 import { MealsController } from './meals.controller';
 import { ExtractionService } from './extraction.service';
 
@@ -13,6 +15,7 @@ class HealthController {
 }
 
 @Module({
+  imports: [ConfigModule.forRoot({ validate: values => environment.parse(values) })],
   controllers: [HealthController, MealsController],
   providers: [ExtractionService],
 })

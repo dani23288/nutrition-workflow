@@ -2,14 +2,17 @@ const { before, after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { NestFactory } = require('@nestjs/core');
-const { AppModule } = require('../src/main');
+const { environment } = require('../src/environment');
+const { providerException } = require('../src/extraction.errors');
 
 // Exercise the real SDK serialization and HTTP error handling without using quota.
 let app;
 let endpoint;
 let reply;
 const requests = [];
+let requestUrl;
 const provider = createServer(async (req, res) => {
+  requestUrl = req.url;
   let body = '';
   req.setEncoding('utf8');
   for await (const chunk of req) body += chunk;
@@ -24,6 +27,9 @@ before(async () => {
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
   process.env.GOOGLE_GEMINI_BASE_URL = 'http://127.0.0.1:' + provider.address().port;
   process.env.GEMINI_API_KEY = 'offline-test';
+  process.env.GEMINI_MODEL = 'gemini-test-model';
+  process.env.GEMINI_TIMEOUT_MS = '5000';
+  const { AppModule } = require('../src/main');
   app = await NestFactory.create(AppModule, { logger: false });
   await app.listen(0, '127.0.0.1');
   endpoint = (await app.getUrl()) + '/api/meals/extract';
@@ -46,17 +52,36 @@ function describeMeal(text) {
   });
 }
 
-function upload(bytes, text) {
+function upload(bytes, { name = 'meal.png', type = 'image/png', text } = {}) {
   const body = new FormData();
-  body.append('photo', new Blob([bytes], { type: 'image/png' }), 'meal.png');
+  body.append('photo', new Blob([bytes], { type }), name);
   if (text) body.append('text', text);
   return fetch(endpoint, { method: 'POST', body });
 }
 
 // A one-pixel PNG exercises file detection and transport. Recognition needs a live photo test.
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64');
+// A real JPEG with a JFIF header must still work when named .jpg or .jpeg.
+const jpeg = Buffer.from(
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQ' +
+  'ERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU' +
+  'FBQUFBQUFBQUFBQUFBT/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAA' +
+  'AgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6' +
+  'Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXG' +
+  'x8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREA' +
+  'AgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5' +
+  'OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPE' +
+  'xcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==',
+  'base64',
+);
 const rice = { name: 'cooked rice', originalText: '150 g cooked rice', grams: 150,
   amountSource: 'stated', confidence: 'high' };
+
+test('validates model and timeout settings at startup', () => {
+  assert.equal(environment.parse({ GEMINI_TIMEOUT_MS: '5000' }).GEMINI_TIMEOUT_MS, 5000);
+  assert.equal(environment.safeParse({ GEMINI_TIMEOUT_MS: '-1' }).success, false);
+  assert.equal(environment.safeParse({ GEMINI_MODEL: ' ' }).success, false);
+});
 
 test('retains Hebrew, mixed and English phrases and flags missing amounts', async () => {
   const items = [
@@ -73,9 +98,11 @@ test('retains Hebrew, mixed and English phrases and flags missing amounts', asyn
   assert.deepEqual(result.items.map(food => food.needsClarification), [false, true, false, true]);
   assert.deepEqual(result.items.map(({ needsClarification, ...food }) => food), items);
   const request = requests.at(-1);
+  assert.match(requestUrl, /models\/gemini-test-model:generateContent/);
   assert.equal(request.contents[0].parts[0].text, text);
   assert.equal(request.generationConfig.responseMimeType, 'application/json');
   assert.equal(request.generationConfig.responseJsonSchema.properties.items.type, 'array');
+  assert.equal(request.generationConfig.responseJsonSchema.properties.items.maxItems, undefined);
 });
 
 test('sends the image inline and only accepts inferred or unknown photo amounts', async () => {
@@ -95,12 +122,33 @@ test('invalid, oversized and ambiguous inputs never reach Gemini', async () => {
     assert.equal((await describeMeal(text)).status, 400);
   }
   assert.equal((await upload('fake PNG')).status, 400);
-  assert.equal((await upload(png, 'rice')).status, 400);
+  assert.equal((await upload(png, { text: 'rice' })).status, 400);
   assert.equal((await upload(Buffer.alloc(8 * 1024 * 1024 + 1))).status, 413);
   assert.equal(requests.length, count);
 });
 
+test('blocks unlisted extensions and mismatched image types before calling Gemini', async () => {
+  const count = requests.length;
+  respondWith('{"items":[]}');
+  for (const name of ['meal.jfif', 'meal.jifjif', 'meal.jpg.exe', 'meal.gif', 'meal']) {
+    const response = await upload(jpeg, { name, type: 'image/jpeg' });
+    assert.equal(response.status, 400, name);
+  }
+  assert.equal((await upload(png, { name: 'meal.jpg', type: 'image/jpeg' })).status, 400);
+  assert.equal((await upload(png, { type: 'image/jpeg' })).status, 400);
+  assert.equal(requests.length, count);
+});
+
+test('accepts JPEG bytes under supported extensions regardless of case', async () => {
+  respondWith(JSON.stringify({ items: [{ ...rice, originalText: null, amountSource: 'estimated' }] }));
+  for (const name of ['meal.JPG', 'dinner.1.jpeg']) {
+    assert.equal((await upload(jpeg, { name, type: 'image/jpeg' })).status, 200);
+  }
+});
+
 test('rejects malformed, contradictory or ungrounded responses', async () => {
+  respondWith(JSON.stringify({ items: Array(41).fill(rice) }));
+  assert.equal((await describeMeal(rice.originalText)).status, 502);
   for (const text of ['{', '{}', ...[
     { grams: -1 }, { grams: null }, { amountSource: 'unknown' },
     { name: ' ' }, { originalText: 'potatoes' }, { confidence: 'certain' },
@@ -110,6 +158,16 @@ test('rejects malformed, contradictory or ungrounded responses', async () => {
   }
   respondWith('{"items":[]}');
   assert.equal((await describeMeal('a blue car')).status, 422);
+});
+
+test('maps provider failures to safe HTTP errors', async () => {
+  for (const [status, expected] of [[401, 503], [403, 503], [500, 502], [504, 504]]) {
+    reply = { status, body: { error: { code: status, message: 'private detail' } } };
+    const response = await describeMeal('rice');
+    assert.equal(response.status, expected);
+    assert.doesNotMatch(await response.text(), /private detail/);
+  }
+  assert.equal(providerException(new Error('aborted'), true).getStatus(), 504);
 });
 
 test('stops at quota and hides provider details', async () => {

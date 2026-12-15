@@ -2,14 +2,15 @@
   "name": "nutrition-server",
   "private": true,
   "scripts": {
-    "dev": "node --env-file-if-exists=.env -r ts-node/register src/main.ts",
+    "dev": "ts-node src/main.ts",
     "build": "tsc",
-    "start": "node --env-file-if-exists=.env dist/main.js",
+    "start": "node dist/main.js",
     "test": "node -r ts-node/register --test test/extraction.test.cjs"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
     "@nestjs/common": "^11.1.0",
+    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
     "reflect-metadata": "^0.2.2",
