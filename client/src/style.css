@@ -1,0 +1,22 @@
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: #173c32;
+  background: #f4f6ef;
+}
+main { padding: 2rem; }
+small { letter-spacing: .15em; font-weight: 700; }
+h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1; margin: .5em 0; }
+button {
+  background: #175944;
+  color: white;
+  border: 0;
+  border-radius: 2rem;
+  padding: .75rem 1.25rem;
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled { opacity: .6; cursor: wait; }
