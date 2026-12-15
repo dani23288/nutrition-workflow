@@ -23,12 +23,14 @@ export function parseMeal(json: string, text?: string): Meal | null {
     }
   }
 
-  // The server decides when to ask for clarification, even if the model is
-  // confident about the food itself but has no evidence for the portion.
-  return {
-    items: result.data.items.map(food => ({
-      ...food,
-      needsClarification: food.grams === null || food.confidence === 'low',
-    })),
-  };
+  const items = result.data.items.map(food => {
+    let clarificationQuestion = null;
+    if (food.grams === null) {
+      clarificationQuestion = `How many grams of ${food.name} did you have?`;
+    } else if (food.confidence === 'low') {
+      clarificationQuestion = `Does ${food.grams} g of ${food.name} look right?`;
+    }
+    return { ...food, needsClarification: clarificationQuestion !== null, clarificationQuestion };
+  });
+  return { items };
 }

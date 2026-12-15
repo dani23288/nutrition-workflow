@@ -26,13 +26,15 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open http://localhost:5173. Try **Analyze meal** with `150 g cooked rice, שתי ביצים, סלט`. Check that the rice retains its stated weight, the eggs have an estimated portion, and the salad needs an amount. Choose **Photo** to test a meal image. Each submission sends the selected input to Gemini once. The app keeps the result in the page and stores no meal or photo.
+Open http://localhost:5173. Try **Analyze meal** with `150 g cooked rice, שתי ביצים, סלט`. Check that the rice retains its stated weight, the eggs have an estimated portion, and the app asks how many grams of salad you had. Choose **Photo** to test a meal image. Each submission sends the selected input to Gemini once. The app keeps the result in the page and stores no meal or photo.
 
 The Vite development proxy forwards /api to http://127.0.0.1:3000. Test the API directly with `Invoke-RestMethod http://127.0.0.1:3000/api/health`. Expect status `ok`. Run `npm.cmd run build` inside each directory to check types and compile.
 
 ## Ingredient extraction
 
 `POST /api/meals/extract` accepts a JSON or multipart `text` field (1–2,000 characters) or a multipart `photo` file (JPEG, PNG, WebP, HEIC or HEIF up to 8 MiB). The response contains `items` with English names, original text for typed entries, grams, amount source, confidence and a clarification flag. Unknown weights are null. A quota error returns HTTP 429.
+
+The API sets `needsClarification` and generates an English `clarificationQuestion` from the validated ingredient. Missing weights prompt for grams. Low-confidence items with a weight prompt for confirmation. Other items have a null question. This keeps the wording consistent across text and photos and uses no extra Gemini calls.
 
 Edit [the Zod schema](server/src/meal.schema.ts) to change ingredient fields. Both Gemini's JSON schema and the client's ingredient type derive from it. Keep [the prompt](server/src/gemini.prompt.ts) and [cross-field checks](server/src/parse-meal.ts) aligned when changing what a field means.
 

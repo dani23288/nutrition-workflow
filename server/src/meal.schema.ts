@@ -21,6 +21,9 @@ export const ingredientSchema = z.strictObject({
 
 export const mealSchema = z.strictObject({ items: z.array(ingredientSchema).max(40) });
 
-// The API adds a review flag after validating the fields returned by Gemini.
-export type Ingredient = z.infer<typeof ingredientSchema> & { needsClarification: boolean };
+// The API adds review details after validating the fields returned by Gemini.
+export type Ingredient = z.infer<typeof ingredientSchema> & {
+  needsClarification: boolean;
+  clarificationQuestion: string | null;
+};
 export type Meal = { items: Ingredient[] };
