@@ -1,0 +1,32 @@
+import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { SaveKey } from './save-key.decorator';
+import { reviewedMealSchema } from '../../../shared/nutrition/nutrition.schema';
+import type { ReviewedMeal } from '../../../shared/nutrition/nutrition.types';
+import { MealAccessGuard } from '../access/meal-access.guard';
+import { DiaryPipe } from './diary.pipe';
+import { dayQuery, saveId } from './diary.schema';
+import { DiaryService } from './diary.service';
+import type { DayQuery, OwnerRequest } from './diary.types';
+
+@Controller('api/meals')
+@UseGuards(MealAccessGuard)
+export class DiaryController {
+  constructor(private readonly diary: DiaryService) {}
+
+  @Get()
+  list(
+    @Req() request: OwnerRequest,
+    @Query(new DiaryPipe(dayQuery, 'Provide the start and end of a single local day.')) day: DayQuery,
+  ) {
+    return this.diary.list(request.mealOwner, day);
+  }
+
+  @Post()
+  save(
+    @Req() request: OwnerRequest,
+    @SaveKey(new DiaryPipe(saveId, 'Provide a valid save ID.')) key: string,
+    @Body(new DiaryPipe(reviewedMealSchema, 'Provide confirmed items.')) meal: ReviewedMeal,
+  ) {
+    return this.diary.save(request.mealOwner, key, meal);
+  }
+}

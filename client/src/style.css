@@ -7,8 +7,8 @@ body {
   background: #f4f6ef;
 }
 main { width: min(42rem, 91%); margin: auto; padding: 2rem 0 4rem; }
-header, .brand, .health, .actions, li { display: flex; align-items: center; gap: .65rem; }
-header, .actions, li { justify-content: space-between; }
+header, .brand, .actions, .selected-photo, .ingredients li { display: flex; align-items: center; gap: .65rem; }
+header, .actions, .selected-photo, .ingredients li { justify-content: space-between; }
 header { border-bottom: 1px solid #d5ded2; padding-bottom: 1.25rem; }
 .brand { font-weight: 700; letter-spacing: -.035em; }
 .sprout { width: 1.5rem; height: 1.5rem; position: relative; }
@@ -18,8 +18,8 @@ header { border-bottom: 1px solid #d5ded2; padding-bottom: 1.25rem; }
 }
 .sprout::after { right: 0; height: 90%; transform: scaleX(-1); background: #7da44c; }
 .health, small { font-size: .85rem; color: #51695f; }
-.health { text-align: right; gap: .25rem; }
-.health button { font-size: 1.3rem; padding: .25rem; }
+.health:not(:empty) { margin-top: 1rem; }
+.health button { font-size: inherit; text-decoration: underline; }
 h1, h2 { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.045em; line-height: 1.1; }
 h1 { font-size: clamp(2.5rem, 7vw, 4rem); margin: clamp(2rem, 10vh, 6rem) 0 .75rem; }
 h2 { font-size: 2rem; margin: 0 0 1rem; }
@@ -41,9 +41,9 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
-button:disabled { opacity: .65; cursor: default; }
+button:disabled, button[aria-disabled="true"] { opacity: .65; cursor: default; }
 .switch { display: inline-flex; padding: .25rem; background: #f0f3ed; border-radius: 2rem; }
-.switch button { font-size: .92rem; padding: .5rem 1rem; }
+.switch button { font-size: .92rem; min-height: 2.75rem; padding: .5rem 1rem; }
 button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #183d3026; }
 textarea, .upload {
   display: block;
@@ -57,6 +57,8 @@ textarea, .upload {
   resize: vertical;
 }
 textarea::placeholder { color: #6e7c76; }
+.photo-input { margin: 1.25rem 0; }
+.photo-input .upload { margin: .45rem 0 0; }
 .upload {
   position: relative;
   border-style: dashed;
@@ -70,20 +72,39 @@ textarea::placeholder { color: #6e7c76; }
 }
 .upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .upload img { max-width: 100%; max-height: 12rem; border-radius: .5rem; }
+.selected-photo { margin-top: .25rem; }
+.selected-photo small { overflow-wrap: anywhere; min-width: 0; }
+.selected-photo button { flex-shrink: 0; min-height: 2.75rem; padding: .5rem; }
 :focus-visible, .upload:focus-within { outline: 2px solid #307b60; outline-offset: 3px; }
-.submit { background: #175944; color: white; }
-.submit:hover:enabled { background: #103d30; }
+.submit { background: #175944; color: white; min-height: 3rem; }
+.submit:hover:enabled:not([aria-disabled="true"]) { background: #103d30; }
 .submit span { margin-left: .5rem; }
 [role="alert"] { margin: 1rem 0 0; color: #9c3523; }
 section { margin-top: 1rem; }
-li { border-top: 1px solid #e2e8df; padding: .9rem 0; overflow-wrap: anywhere; }
-li:last-child { padding-bottom: 0; }
-li small { display: block; }
-.amount { text-align: right; }
+.diary-controls { display: grid; gap: .75rem; border: 0; padding: 0; box-shadow: none; }
+.diary-controls p, .diary p { margin-bottom: .5rem; }
+.diary-controls label { display: grid; gap: .25rem; }
+.diary-controls input, .diary-controls select {
+  width: 100%; min-width: 0; min-height: 2.75rem; padding: .5rem;
+  border: 1px solid #cdd8ce; border-radius: .5rem; color: inherit; background: white; font: inherit;
+}
+.review-item { display: grid; gap: .5rem; padding: .75rem 0; border-top: 1px solid #e2e8df; }
+.review-item small, .diary li { overflow-wrap: anywhere; }
+.diary li { border-top: 1px solid #e2e8df; padding: .5rem 0; }
 .review { color: #925306; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 @media (max-width: 520px) {
   main { padding-top: 1rem; }
+  h1 { margin-top: 2rem; }
+  textarea { min-height: 8rem; }
   .actions { align-items: stretch; flex-direction: column; }
-  .health { font-size: .75rem; }
   .brand { font-size: .9rem; }
 }

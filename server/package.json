@@ -4,8 +4,8 @@
   "scripts": {
     "dev": "ts-node src/main.ts",
     "build": "tsc",
-    "start": "node dist/main.js",
-    "test": "node -r ts-node/register --test test/extraction.test.cjs"
+    "start": "node dist/server/src/main.js",
+    "test": "node -r ts-node/register --test test/extraction.test.cjs test/diary.test.cjs"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
