@@ -4,7 +4,7 @@ A React + Vite client and NestJS API for estimating meals from text or a photo. 
 
 ## Run on Windows
 
-Use Node.js 22.12+ and npm. Run `npm.cmd ci` at the repository root to install Zod for the shared schemas. Then open two PowerShell terminals at the repository root.
+Use Node.js 22.13+ and npm. Run `npm.cmd ci` at the repository root to install Zod and the lint tools. Run `npm.cmd run lint` from the root to check the client, server, shared code and tests. Then open two PowerShell terminals at the repository root.
 
 For live estimates, create `server/.env` from [the example](server/.env.example) if needed. Set `GEMINI_API_KEY` to a [Google AI Studio key](https://aistudio.google.com/apikey) for a free-tier project with billing disabled. Restart the API after editing the file. The health check and offline tests work without a key.
 
@@ -57,3 +57,11 @@ The browser uses the device’s local day. Credentials stay in memory, so sign i
 ## HTTPS preview on iPhone
 
 One [Render Free web service](https://render.com/docs/free) can serve the client and API together. From the repository root, use `npm ci && npm ci --prefix client && npm ci --prefix server && npm run build --prefix client && npm run build --prefix server` to build and `npm start --prefix server` to start. Set `PUBLIC_DEPLOYMENT=true` and the server environment above. Render provides the HTTPS endpoint and `PORT`. Confirm the Render and Supabase plans, disabled Gemini billing, and provider limits before putting the service online. Install the app only if desired. The MVP runs directly in Safari.
+
+## Continuous deployment on Render
+
+1. In the [Render dashboard](https://dashboard.render.com/), open the existing `nutrition-workflow` service. In **Settings**, confirm the branch is `main` and set the [health check path](https://render.com/docs/health-checks) to `/api/health`.
+2. Set [Auto-Deploy](https://render.com/docs/deploys#configuring-auto-deploys) to **After CI Checks Pass**. Render waits for GitHub Actions to lint, build and test each push to `main`. Keep application secrets in Render. No deploy hook is needed.
+3. After the next merge, match the commit in **Deploys** to the passing CI run. Check that [the app](https://nutrition-workflow.onrender.com/) loads and [the API](https://nutrition-workflow.onrender.com/api/health) returns `{"status":"ok"}`.
+
+To [roll back](https://render.com/docs/rollbacks), open **Deploys**, select **Rollback** on a known good deploy and confirm **Rollback to this deploy**. Dashboard rollbacks disable automatic deployments. Fix or revert the change on `main` before restoring **After CI Checks Pass**.
