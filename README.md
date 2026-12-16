@@ -58,10 +58,11 @@ The browser uses the device’s local day. Credentials stay in memory, so sign i
 
 One [Render Free web service](https://render.com/docs/free) can serve the client and API together. From the repository root, use `npm ci && npm ci --prefix client && npm ci --prefix server && npm run build --prefix client && npm run build --prefix server` to build and `npm start --prefix server` to start. Set `PUBLIC_DEPLOYMENT=true` and the server environment above. Render provides the HTTPS endpoint and `PORT`. Confirm the Render and Supabase plans, disabled Gemini billing, and provider limits before putting the service online. Install the app only if desired. The MVP runs directly in Safari.
 
-## Continuous deployment on Render
+## Manual deployment to Render
 
 1. In the [Render dashboard](https://dashboard.render.com/), open the existing `nutrition-workflow` service. In **Settings**, confirm the branch is `main` and set the [health check path](https://render.com/docs/health-checks) to `/api/health`.
-2. Set [Auto-Deploy](https://render.com/docs/deploys#configuring-auto-deploys) to **After CI Checks Pass**. Render waits for GitHub Actions to lint, build and test each push to `main`. Keep application secrets in Render. No deploy hook is needed.
-3. After the next merge, match the commit in **Deploys** to the passing CI run. Check that [the app](https://nutrition-workflow.onrender.com/) loads and [the API](https://nutrition-workflow.onrender.com/api/health) returns `{"status":"ok"}`.
+2. Set [Auto-Deploy](https://render.com/docs/deploys#configuring-auto-deploys) to **Off**. Copy the service's [deploy hook](https://render.com/docs/deploy-hooks) into a GitHub Actions repository secret named `RENDER_DEPLOY_HOOK_URL`. Keep the URL private and leave application secrets in Render.
+3. Pull requests to `main` and pushes to `main` run Lint, Build and Test in parallel. To release, open **GitHub → Actions → Deploy to Render → Run workflow**, select `main` and click **Run workflow**. Other branches skip deployment. The workflow reruns all three checks and requests deployment of that exact commit only if they pass.
+4. A successful request means Render accepted the commit. In Render, check **Deploys** for that commit to go live. Verify [the app](https://nutrition-workflow.onrender.com/) loads and [the API](https://nutrition-workflow.onrender.com/api/health) returns `{"status":"ok"}`.
 
-To [roll back](https://render.com/docs/rollbacks), open **Deploys**, select **Rollback** on a known good deploy and confirm **Rollback to this deploy**. Dashboard rollbacks disable automatic deployments. Fix or revert the change on `main` before restoring **After CI Checks Pass**.
+To [roll back](https://render.com/docs/rollbacks), open **Deploys**, select **Rollback** on a known good deploy and confirm **Rollback to this deploy**. Keep Auto-Deploy off.

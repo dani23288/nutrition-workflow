@@ -1,0 +1,34 @@
+name: Deploy to Render
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Request Render deployment
+    needs: ci
+    if: github.ref == 'refs/heads/main' && needs.ci.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy the verified commit
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [[ "$DEPLOY_HOOK" != https://api.render.com/deploy/* ]]; then
+            echo "::error::Set RENDER_DEPLOY_HOOK_URL to the Render service's deploy hook."
+            exit 1
+          fi
+          curl --silent --show-error --fail --max-time 60 --output /dev/null \
+            --request POST --url-query "ref=$GITHUB_SHA" "$DEPLOY_HOOK"
+          echo "Render accepted the deploy request for $GITHUB_SHA. Check Render for build and rollout status." >> "$GITHUB_STEP_SUMMARY"
