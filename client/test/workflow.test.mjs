@@ -49,6 +49,24 @@ function diary(init) {
   return init.headers.has('authorization') ? Response.json([]) : Response.json({}, { status: 401 });
 }
 
+test('mobile sign-in preserves case and password whitespace and trims the owner', async context => {
+  const attempts = [];
+  await render(context, (_, init) => {
+    const header = init.headers.get('authorization');
+    if (header) attempts.push(header);
+    return Response.json({}, { status: 401 });
+  });
+  const owner = find('[name=owner]');
+  assert.equal(owner.getAttribute('autocapitalize'), 'none');
+  assert.equal(owner.getAttribute('autocorrect'), 'off');
+  assert.equal(owner.getAttribute('spellcheck'), 'false');
+  owner.value = ' Alice ';
+  find('[name=password]').value = ' Password ';
+  await click('Sign in');
+  assert.deepEqual(attempts, ['Basic ' + btoa('Alice: Password ')]);
+  assert.match(find('[role=alert]').textContent, /capitalization/);
+});
+
 test('a failed initial load offers a retry and restores sign-in', async context => {
   let calls = 0;
   await render(context, (_, init) => {
