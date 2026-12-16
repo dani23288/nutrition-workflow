@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build-and-test:
+  lint-build-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -29,6 +29,7 @@ jobs:
           npm ci
           npm ci --prefix client
           npm ci --prefix server
+      - run: npm run lint
       - run: npm run build --prefix client
       - run: npm run build --prefix server
       - run: npm test --prefix client

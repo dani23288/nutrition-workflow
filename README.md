@@ -4,7 +4,7 @@ A React + Vite client and NestJS API for estimating meals from text or a photo. 
 
 ## Run on Windows
 
-Use Node.js 22.12+ and npm. Run `npm.cmd ci` at the repository root to install Zod for the shared schemas. Then open two PowerShell terminals at the repository root.
+Use Node.js 22.13+ and npm. Run `npm.cmd ci` at the repository root to install Zod and the lint tools. Run `npm.cmd run lint` from the root to check the client, server, shared code and tests. Then open two PowerShell terminals at the repository root.
 
 For live estimates, create `server/.env` from [the example](server/.env.example) if needed. Set `GEMINI_API_KEY` to a [Google AI Studio key](https://aistudio.google.com/apikey) for a free-tier project with billing disabled. Restart the API after editing the file. The health check and offline tests work without a key.
 
