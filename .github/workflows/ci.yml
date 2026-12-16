@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
     branches: [main]
   push:
@@ -10,7 +11,12 @@ permissions:
   contents: read
 
 jobs:
-  lint-build-test:
+  check:
+    name: ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [Lint, Build, Test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -29,8 +35,16 @@ jobs:
           npm ci
           npm ci --prefix client
           npm ci --prefix server
-      - run: npm run lint
-      - run: npm run build --prefix client
-      - run: npm run build --prefix server
-      - run: npm test --prefix client
-      - run: npm test --prefix server
+      - name: Lint
+        if: matrix.check == 'Lint'
+        run: npm run lint
+      - name: Build client and server
+        if: matrix.check == 'Build'
+        run: |
+          npm run build --prefix client
+          npm run build --prefix server
+      - name: Test client and server
+        if: matrix.check == 'Test'
+        run: |
+          npm test --prefix client
+          npm test --prefix server
