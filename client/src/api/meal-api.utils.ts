@@ -1,5 +1,6 @@
 export function credentials(data: FormData) {
-  const bytes = new TextEncoder().encode(data.get('owner') + ':' + data.get('password'));
+  const owner = String(data.get('owner') ?? '').trim();
+  const bytes = new TextEncoder().encode(owner + ':' + data.get('password'));
   return 'Basic ' + btoa(String.fromCharCode(...bytes));
 }
 

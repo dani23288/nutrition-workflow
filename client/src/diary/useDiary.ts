@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadDiary, MealError } from '../api/meal-api';
 import { credentials } from '../api/meal-api.utils';
 import type { DiaryState } from './diary.types';
-import { loadError } from './diary.consts';
+import { loadError, signInError } from './diary.consts';
 import { localDay } from './local-day.utils';
 
 export function useDiary() {
@@ -35,7 +35,7 @@ export function useDiary() {
         setAuthorization('');
         setState({ status: 'disabled' });
       } else if (problem instanceof MealError && problem.status === 401) {
-        signOut(credential ? problem.message : undefined);
+        signOut(credential ? signInError : undefined);
       } else {
         setState({ status: 'error', error: problem instanceof MealError ? problem.message : loadError });
       }

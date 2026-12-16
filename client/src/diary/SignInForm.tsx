@@ -7,7 +7,8 @@ export function SignInForm({ signIn }: SignInProps) {
       event.preventDefault();
       void signIn(new FormData(event.currentTarget));
     }}>
-      <label>Owner <input name="owner" autoComplete="username" required maxLength={ownerLimit} /></label>
+      <label>Owner <input name="owner" autoComplete="username" autoCapitalize="none"
+        autoCorrect="off" spellCheck={false} required maxLength={ownerLimit} /></label>
       <label>Password <input type="password" autoComplete="current-password" name="password" required maxLength={passwordLimit} /></label>
       <button type="submit" className="submit">Sign in</button>
     </form>
