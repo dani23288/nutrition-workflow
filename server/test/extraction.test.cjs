@@ -4,7 +4,8 @@ const { createServer } = require('node:http');
 const { json } = require('node:stream/consumers');
 const { NestFactory } = require('@nestjs/core');
 const { environment } = require('../src/environment');
-const { providerException } = require('../src/extraction.errors');
+const { providerException } = require('../src/extraction/extraction.errors');
+const { calculateNutrition } = require('../../shared/nutrition/nutrition.utils');
 
 // Exercise the real SDK serialization and HTTP error handling without using quota.
 let app;
@@ -12,6 +13,7 @@ let endpoint;
 let reply;
 const requests = [];
 let requestUrl;
+const ricePortion = { kcal: 180, protein: 12, carbs: 30, fat: 1.5 };
 const provider = createServer(async (req, res) => {
   requestUrl = req.url;
   requests.push(await json(req));
@@ -20,6 +22,10 @@ const provider = createServer(async (req, res) => {
 });
 
 before(async () => {
+  // Keep the offline extraction suite independent of a developer's diary setup.
+  for (const key of ['MEAL_OWNER', 'MEAL_PASSWORD', 'SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'PUBLIC_DEPLOYMENT']) {
+    process.env[key] = key === 'PUBLIC_DEPLOYMENT' ? 'false' : '';
+  }
   // Point the SDK at our local HTTP server before Nest creates ExtractionService.
   // This lets each test choose Gemini's reply and inspect the outgoing request.
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
@@ -27,7 +33,7 @@ before(async () => {
   process.env.GEMINI_API_KEY = 'offline-test';
   process.env.GEMINI_MODEL = 'gemini-test-model';
   process.env.GEMINI_TIMEOUT_MS = '5000';
-  const { AppModule } = require('../src/main');
+  const { AppModule } = require('../src/app.module');
   app = await NestFactory.create(AppModule, { logger: false });
   await app.listen(0, '127.0.0.1');
   endpoint = (await app.getUrl()) + '/api/meals/extract';
@@ -73,7 +79,8 @@ const jpeg = Buffer.from(
   'base64',
 );
 const rice = { name: 'cooked rice', originalText: '150 g cooked rice', grams: 150,
-  amountSource: 'stated', confidence: 'high' };
+  amountSource: 'stated', confidence: 'high',
+  nutritionPer100g: { kcal: 120, protein: 8, carbs: 20, fat: 1 } };
 
 test('validates model and timeout settings at startup', () => {
   assert.equal(environment.parse({ GEMINI_TIMEOUT_MS: '5000' }).GEMINI_TIMEOUT_MS, 5000);
@@ -83,10 +90,10 @@ test('validates model and timeout settings at startup', () => {
 
 test('retains Hebrew, mixed and English phrases and flags missing amounts', async () => {
   const items = [
-    { name: 'eggs', originalText: 'שתי ביצים', grams: 100, amountSource: 'estimated', confidence: 'medium' },
-    { name: 'avocado', originalText: 'חצי avocado', grams: 70, amountSource: 'estimated', confidence: 'low' },
+    { name: 'eggs', originalText: 'שתי ביצים', grams: 100, amountSource: 'estimated', confidence: 'medium', nutritionPer100g: null },
+    { name: 'avocado', originalText: 'חצי avocado', grams: 70, amountSource: 'estimated', confidence: 'low', nutritionPer100g: null },
     rice,
-    { name: 'salad', originalText: 'סלט', grams: null, amountSource: 'unknown', confidence: 'low' },
+    { name: 'salad', originalText: 'סלט', grams: null, amountSource: 'unknown', confidence: 'low', nutritionPer100g: null },
   ];
   const text = items.map(food => food.originalText).join(', ');
   respondWith(JSON.stringify({ items }));
@@ -97,7 +104,10 @@ test('retains Hebrew, mixed and English phrases and flags missing amounts', asyn
   assert.deepEqual(result.items.map(food => food.clarificationQuestion), [
     null, 'Does 70 g of avocado look right?', null, 'How many grams of salad did you have?',
   ]);
-  assert.deepEqual(result.items.map(({ needsClarification, clarificationQuestion, ...food }) => food), items);
+  assert.deepEqual(result.items.map(({ needsClarification, clarificationQuestion, nutrition, ...food }) => food), items);
+  assert.deepEqual(result.items[2].nutrition, ricePortion);
+  assert.equal(result.items[0].nutrition, null);
+  assert.equal(result.totals, null);
   const request = requests.at(-1);
   assert.match(requestUrl, /models\/gemini-test-model:generateContent/);
   assert.equal(request.contents[0].parts[0].text, text);
@@ -112,10 +122,14 @@ test('sends the image inline and only accepts inferred or unknown photo amounts'
   respondWith(JSON.stringify({ items: [item, unknown] }));
   const response = await upload(png);
   assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).items, [
-    { ...item, needsClarification: false, clarificationQuestion: null },
-    { ...unknown, needsClarification: true, clarificationQuestion: 'How many grams of tofu did you have?' },
+  const result = await response.json();
+  assert.deepEqual(result.items.map(food => food.needsClarification), [false, true]);
+  assert.deepEqual(result.items.map(food => food.clarificationQuestion), [
+    null, 'How many grams of tofu did you have?',
   ]);
+  assert.deepEqual(result.items[0].nutrition, ricePortion);
+  assert.equal(result.items[1].nutrition, null);
+  assert.equal(result.totals, null);
   assert.deepEqual(requests.at(-1).contents[0].parts[0].inlineData,
     { data: png.toString('base64'), mimeType: 'image/png' });
   respondWith(JSON.stringify({ items: [{ ...item, amountSource: 'stated' }] }));
@@ -158,6 +172,9 @@ test('rejects malformed, contradictory or ungrounded responses', async () => {
   for (const text of ['{', '{}', ...[
     { grams: -1 }, { grams: null }, { amountSource: 'unknown' },
     { name: ' ' }, { originalText: 'potatoes' }, { confidence: 'certain' },
+    { nutritionPer100g: { ...rice.nutritionPer100g, kcal: -1 } },
+    { nutritionPer100g: { ...rice.nutritionPer100g, fat: '1' } },
+    { nutritionPer100g: { kcal: 120 } },
   ].map(fields => JSON.stringify({ items: [{ ...rice, ...fields }] }))]) {
     respondWith(text);
     assert.equal((await describeMeal(rice.originalText)).status, 502);
@@ -183,4 +200,31 @@ test('stops at quota and hides provider details', async () => {
   assert.equal(response.status, 429);
   assert.doesNotMatch(await response.text(), /private detail|offline-test/);
   assert.equal(requests.length, count + 1);
+});
+
+test('returns the complete meal estimate with one Gemini call', async () => {
+  const count = requests.length;
+  respondWith(JSON.stringify({ items: [rice] }));
+  const response = await describeMeal(rice.originalText);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.items[0].nutritionPer100g, rice.nutritionPer100g);
+  assert.deepEqual(result.totals, ricePortion);
+  assert.equal(requests.length, count + 1);
+});
+
+test('scales portion edits and keeps genuine zero values while withholding incomplete totals', () => {
+  const item = { ...rice, grams: 50, nutritionPer100g: { ...rice.nutritionPer100g, fat: 0 } };
+  assert.deepEqual(calculateNutrition([item]).totals, { kcal: 60, protein: 4, carbs: 10, fat: 0 });
+  for (const incomplete of [{ grams: null }, { nutritionPer100g: null }]) {
+    const estimate = calculateNutrition([item, { ...item, ...incomplete }]);
+    assert.equal(estimate.items[1].nutrition, null);
+    assert.equal(estimate.totals, null);
+  }
+});
+
+test('local mode explicitly indicates a disabled diary', async () => {
+  const response = await fetch(endpoint.replace('/extract', ''));
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).code, 'DIARY_DISABLED');
 });

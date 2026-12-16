@@ -1,4 +1,5 @@
-import { mealSchema, type Meal } from './meal.schema';
+import type { Meal } from '../../../shared/meal/meal.types';
+import { mealSchema } from '../../../shared/meal/meal.schema';
 
 export function parseMeal(json: string, text?: string): Meal | null {
   let value: unknown;

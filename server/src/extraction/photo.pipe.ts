@@ -1,6 +1,8 @@
-import { BadRequestException, FileTypeValidator, PipeTransform } from '@nestjs/common';
+import { BadRequestException, FileTypeValidator } from '@nestjs/common';
+import type { PipeTransform } from '@nestjs/common';
 import type { UploadedPhoto } from './extraction.types';
-import { photoError, photoTypeError } from './photo-policy';
+import { photoTypeError } from '../../../shared/photo/photo.consts';
+import { photoError } from '../../../shared/photo/photo-policy.utils';
 
 export class PhotoPipe implements PipeTransform {
   private readonly image = new FileTypeValidator({
@@ -8,8 +10,7 @@ export class PhotoPipe implements PipeTransform {
     overrideMimeType: true,
   });
 
-  async transform(photo?: UploadedPhoto) {
-    if (!photo) return;
+  async transform(photo: UploadedPhoto) {
     const { originalname, mimetype, size } = photo;
     const error = photoError(originalname, mimetype, size);
     if (error) throw new BadRequestException(error);

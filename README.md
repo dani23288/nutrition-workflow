@@ -1,14 +1,14 @@
 # Nutrition Workflow
 
-A React + Vite client and NestJS API for identifying foods and estimating portions from text or a photo. Gemini extracts ingredients, then Zod checks the response before the API returns it.
+A React + Vite client and NestJS API for estimating meals from text or a photo. One Gemini call estimates the ingredients, portions, and nutrition per 100 g. The app validates the response, scales the estimates to each portion, and can save confirmed meals to a private Supabase diary.
 
 ## Run on Windows
 
-Use Node.js 22.12+ and npm. Open two PowerShell terminals at the repository root.
+Use Node.js 22.12+ and npm. Run `npm.cmd ci` at the repository root to install Zod for the shared schemas. Then open two PowerShell terminals at the repository root.
 
 For live estimates, create `server/.env` from [the example](server/.env.example) if needed. Set `GEMINI_API_KEY` to a [Google AI Studio key](https://aistudio.google.com/apikey) for a free-tier project with billing disabled. Restart the API after editing the file. The health check and offline tests work without a key.
 
-Nest's `ConfigService` reads `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) and `GEMINI_TIMEOUT_MS` (default `30000`) from the same file. The browser waits 35 seconds for the API response.
+Nest reads `GEMINI_MODEL` (default `gemini-3.1-flash-lite`) and `GEMINI_TIMEOUT_MS` (default `30000`) from the same file.
 
 **Terminal 1 — API**
 
@@ -26,26 +26,34 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open http://localhost:5173. Try **Analyze meal** with `150 g cooked rice, שתי ביצים, סלט`. Check that the rice retains its stated weight, the eggs have an estimated portion, and the app asks how many grams of salad you had. Choose **Photo** to test a meal image. Each submission sends the selected input to Gemini once. The app keeps the result in the page and stores no meal or photo.
+Open http://localhost:5173. Try **Analyze meal** with `150 g cooked rice, שתי ביצים, סלט`. Check that the rice retains its stated weight, the eggs have an estimated portion, and the app asks how many grams of salad you had. Choose **Photo** to test a meal image. Each submission sends the selected input to Gemini once. Only confirming a save writes a meal to the diary. Photos stay out of the diary.
 
 The Vite development proxy forwards /api to http://127.0.0.1:3000. Test the API directly with `Invoke-RestMethod http://127.0.0.1:3000/api/health`. Expect status `ok`. Run `npm.cmd run build` inside each directory to check types and compile.
 
 ## Ingredient extraction
 
-`POST /api/meals/extract` accepts a JSON or multipart `text` field (1–2,000 characters) or a multipart `photo` file (JPEG, PNG, WebP, HEIC or HEIF up to 8 MiB). The response contains `items` with English names, original text for typed entries, grams, amount source, confidence and a clarification flag. Unknown weights are null. A quota error returns HTTP 429.
+`POST /api/meals/extract` accepts a JSON or multipart `text` field (1–2,000 characters) or a multipart `photo` file (JPEG, PNG, WebP, HEIC or HEIF up to 8 MiB). The response contains `items` with English names, original text for typed entries, grams, amount source, confidence and a clarification flag. Each item includes its AI-estimated `nutritionPer100g` and scaled `nutrition`. An unknown weight or unavailable nutrition estimate is null. Meal `totals` are null until every item has both inputs. A quota error returns HTTP 429.
 
 The API sets `needsClarification` and generates an English `clarificationQuestion` from the validated ingredient. Missing weights prompt for grams. Low-confidence items with a weight prompt for confirmation. Other items have a null question. This keeps the wording consistent across text and photos and uses no extra Gemini calls.
 
-Edit [the Zod schema](server/src/meal.schema.ts) to change ingredient fields. Both Gemini's JSON schema and the client's ingredient type derive from it. Keep [the prompt](server/src/gemini.prompt.ts) and [cross-field checks](server/src/parse-meal.ts) aligned when changing what a field means.
+Edit [the Zod schema](shared/meal/meal.schema.ts) to change ingredient fields. Both Gemini's JSON schema and the client's ingredient type derive from it. Keep [the prompt](server/src/extraction/gemini.consts.ts) and [cross-field checks](server/src/extraction/parse-meal.utils.ts) aligned when changing what a field means.
 
-The [photo policy](server/src/photo-policy.ts) lists accepted extensions and MIME types. The API also inspects the file signature. JPEG uploads require a `.jpg` or `.jpeg` filename, including JPEGs with a JFIF header.
+The [photo policy](shared/photo/photo.consts.ts) lists accepted extensions and MIME types. The API also inspects the file signature. JPEG uploads require a `.jpg` or `.jpeg` filename, including JPEGs with a JFIF header.
 
 Run `npm.cmd test` in `server` to exercise the endpoint and SDK against a local Gemini stand-in. The tests cover input validation, sample outputs and error handling. Check recognition quality separately with live examples.
 
-## MVP roadmap
+## Enable the private diary
 
-1. NW-19 — Estimate ingredients from text or a photo with Gemini and Zod. Use USDA data and TypeScript for nutrition calculations.
-2. NW-20 — Correct, confirm and save meals to Supabase PostgreSQL.
-3. NW-21 — Show daily totals on iPhone Safari.
+1. In a Supabase Free project, run [the diary migration](server/supabase/001_meal_diary.sql) once in the SQL editor.
+2. Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (the server-only `sb_secret_` key), `MEAL_OWNER` and `MEAL_PASSWORD` in the server environment. Restart the API and sign in under **Today’s meals**.
+3. Analyze a meal to see AI-estimated nutrition. Portion edits update totals immediately using the existing estimates. To correct a food, update the meal input and analyze again. Confirm to save. Saves are scoped to the configured owner and retries reuse a save ID. The diary stores confirmed foods and nutrients. Photos are sent to Gemini for analysis and are kept out of the diary.
 
-Keep secrets on the server. Add authentication and request rate limits before public deployment.
+The browser refreshes at local midnight and checks the date when the page becomes visible. A disabled diary returns HTTP 404 with code `DIARY_DISABLED`. Temporary failures offer a retry. If a save times out, use **Retry save** on the same page. Reloading loses the in-memory save ID.
+
+Run `npm.cmd test --prefix client` at the repository root for offline React tests covering save retries, sign-in recovery, and day changes.
+
+The browser uses the device’s local day. Credentials stay in memory, so sign in again after reloading. The configured API allows 12 authenticated meal requests per minute and defaults to 20 analyses per UTC day. Set `MEAL_DAILY_LIMIT` to fit the free quotas for the account.
+
+## HTTPS preview on iPhone
+
+One [Render Free web service](https://render.com/docs/free) can serve the client and API together. From the repository root, use `npm ci && npm ci --prefix client && npm ci --prefix server && npm run build --prefix client && npm run build --prefix server` to build and `npm start --prefix server` to start. Set `PUBLIC_DEPLOYMENT=true` and the server environment above. Render provides the HTTPS endpoint and `PORT`. Confirm the Render and Supabase plans, disabled Gemini billing, and provider limits before putting the service online. Install the app only if desired. The MVP runs directly in Safari.
