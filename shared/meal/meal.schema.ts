@@ -18,6 +18,19 @@ export const ingredientSchema = z.strictObject({
 
 export const mealSchema = z.strictObject({ items: z.array(ingredientSchema).max(maxItems) });
 
+export const correctionRequestSchema = z.strictObject({
+  names: z.array(nutritionItemSchema.shape.name).min(1).max(maxItems),
+});
+
+export const correctionResponseSchema = z.strictObject({
+  nutritionPer100g: z.array(nutrientsSchema).min(1).max(maxItems),
+});
+
+export const analysisQuotaSchema = z.strictObject({
+  remaining: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+});
+
 export const estimateSchema = z.strictObject({
   items: z.array(ingredientSchema.extend({
     needsClarification: z.boolean(),

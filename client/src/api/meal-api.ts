@@ -1,7 +1,8 @@
 import { diaryDisabled } from '../../../shared/diary/diary.consts';
 import type { ZodType } from 'zod';
 import { diarySchema, savedMealSchema } from '../../../shared/diary/diary.schema';
-import { estimateSchema } from '../../../shared/meal/meal.schema';
+import { analysisQuotaSchema, correctionResponseSchema, estimateSchema } from '../../../shared/meal/meal.schema';
+import type { CorrectionRequest } from '../../../shared/meal/meal.types';
 import type { ReviewedMeal } from '../../../shared/nutrition/nutrition.types';
 import { mealsUrl, timeouts } from './meal-api.consts';
 import { messageOf } from './meal-api.utils';
@@ -37,6 +38,18 @@ export function analyzeMeal(authorization: string, input: string | File) {
   return request(mealsUrl + '/extract', authorization, {
     method: 'POST', body, signal: AbortSignal.timeout(timeouts.analyze),
   }, estimateSchema);
+}
+
+export function reanalyzeFoods(authorization: string, input: CorrectionRequest) {
+  return request(mealsUrl + '/reanalyze', authorization, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input), signal: AbortSignal.timeout(timeouts.analyze),
+  }, correctionResponseSchema);
+}
+
+export function loadAnalysisQuota(authorization: string, abort: AbortSignal) {
+  const signal = AbortSignal.any([abort, AbortSignal.timeout(timeouts.diary)]);
+  return request(mealsUrl + '/quota', authorization, { signal }, analysisQuotaSchema);
 }
 
 export function saveMeal(authorization: string, id: string, meal: ReviewedMeal) {

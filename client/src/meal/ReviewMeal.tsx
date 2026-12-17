@@ -1,33 +1,40 @@
-import { calculateNutrition } from '../../../shared/nutrition/nutrition.utils';
 import { IngredientReview } from './IngredientReview';
-import { reviewedItems, saveStatus } from './meal.utils';
+import { labels } from './meal.consts';
 import type { ReviewProps } from './meal.types';
+import { saveStatus } from './meal.utils';
 
-export function ReviewMeal({ estimate, signedIn, save, changeAmount, grams, clear, saveState, locked }: ReviewProps) {
+export function ReviewMeal(props: ReviewProps) {
+  const { review, signedIn, save, editIngredient, reanalyze, draft, clear, saveState, locked, correction, canReanalyze, namesValid } = props;
   if (saveState.status === 'saved') return <p role="status">Meal saved to the diary.</p>;
   const saving = saveState.status === 'saving';
-  const result = calculateNutrition(reviewedItems(estimate, grams));
+  const updating = correction?.status === 'pending';
   return (
     <section className="ingredients" aria-labelledby="ingredients-heading">
       <h2 id="ingredients-heading">Review your estimate</h2>
-      <p>AI-estimated nutrition. Adjust portions below or update your meal input above to correct a food.</p>
+      <p>AI-estimated nutrition. Re-analyze to refresh nutrition for names you change.</p>
       <form className="diary-controls" onSubmit={event => {
         event.preventDefault();
-        if (result.totals) void save();
+        void save();
       }}>
         <fieldset disabled={locked}>
-          {result.items.map((item, index) => (
-            <IngredientReview key={index} original={estimate.items[index]} item={item}
-              grams={grams[index]} onChange={value => changeAmount(index, value)} />
+          {review.items.map((item, index) => (
+            <IngredientReview key={index} draft={draft[index]} item={item}
+              onChange={(field, value) => editIngredient(index, field, value)} />
           ))}
         </fieldset>
-        <p role="status">{saveStatus(saving, result.totals)}</p>
+        <p role="status">{saveStatus(saving, review.totals)}</p>
+        {!namesValid && <p>{labels.missingName}</p>}
         <div className="actions">
-          {signedIn && <button type="submit" className="submit" disabled={!result.totals || saving}>
-            {saveState.status === 'retry' ? 'Retry save' : 'Confirm and save'}
+          <button type="button" disabled={!canReanalyze} onClick={() => void reanalyze()}>
+            Re-analyze
+          </button>
+          {signedIn && <button type="submit" className="submit" disabled={!review.totals || !namesValid || saving || updating}>
+            {saveState.status === 'retry' ? 'Retry save' : 'Save'}
           </button>}
           <button type="button" disabled={locked} onClick={clear}>Close review</button>
         </div>
+        {updating && <p role="status">{labels.correctionPending}</p>}
+        {correction?.status === 'error' && <p role="alert">{correction.message}</p>}
         {('error' in saveState && saveState.error) && <p role="alert">{saveState.error}</p>}
       </form>
     </section>

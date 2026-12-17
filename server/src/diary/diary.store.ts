@@ -6,7 +6,7 @@ import type { SavedMeal } from '../../../shared/diary/diary.types';
 import type { CalculatedMeal } from '../../../shared/nutrition/nutrition.types';
 import type { DiaryEnvironment } from './diary.types';
 import { mealFields } from './diary.consts';
-import { reservationSchema } from './diary.schema';
+import { estimateUsageSchema, reservationSchema } from './diary.schema';
 
 @Injectable()
 export class DiaryStore {
@@ -15,14 +15,24 @@ export class DiaryStore {
     private readonly supabase: SupabaseClient,
   ) {}
 
+  get dailyLimit() {
+    return this.config.get('MEAL_DAILY_LIMIT', { infer: true });
+  }
+
   reserveEstimate(owner: string): Promise<boolean> {
     return this.supabase.request(reservationSchema, 'rpc/reserve_meal_estimate', {
       method: 'POST',
       body: JSON.stringify({
         meal_owner: owner,
-        daily_limit: this.config.get('MEAL_DAILY_LIMIT', { infer: true }),
+        daily_limit: this.dailyLimit,
       }),
     });
+  }
+
+  async estimateUsage(owner: string, day: string) {
+    const query = new URLSearchParams({ owner: 'eq.' + owner, utc_day: 'eq.' + day, select: 'requests' });
+    const [usage] = await this.supabase.request(estimateUsageSchema, 'meal_estimate_usage?' + query);
+    return usage?.requests ?? 0;
   }
 
   private async find(owner: string, id: string): Promise<SavedMeal | undefined> {

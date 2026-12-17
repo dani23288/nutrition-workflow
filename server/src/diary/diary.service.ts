@@ -1,8 +1,10 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import type { AnalysisQuota } from '../../../shared/meal/meal.types';
 import type { ReviewedMeal } from '../../../shared/nutrition/nutrition.types';
 import { calculateNutrition } from '../../../shared/nutrition/nutrition.utils';
 import { DiaryStore } from './diary.store';
 import type { DayQuery } from './diary.types';
+import { utcDay } from './diary.utils';
 
 @Injectable()
 export class DiaryService {
@@ -10,6 +12,12 @@ export class DiaryService {
 
   list(owner: string, { start, end }: DayQuery) {
     return this.store.list(owner, start, end);
+  }
+
+  async quota(owner: string): Promise<AnalysisQuota> {
+    const limit = this.store.dailyLimit;
+    const used = await this.store.estimateUsage(owner, utcDay(new Date()));
+    return { remaining: Math.max(0, limit - used), limit };
   }
 
   save(owner: string, id: string, meal: ReviewedMeal) {

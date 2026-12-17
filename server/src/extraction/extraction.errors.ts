@@ -26,5 +26,6 @@ export function providerException(error: unknown, timedOut: boolean): HttpExcept
 export const extractionErrors = {
   missingKey: () => new ServiceUnavailableException('Set GEMINI_API_KEY in server/.env and restart the API.'),
   invalidReply: () => new BadGatewayException('The meal estimate was incomplete. Please try again.'),
+  invalidCorrection: () => new BadGatewayException('Could not estimate nutrition for every revised food. Check the names and try again.'),
   noFood: () => new UnprocessableEntityException('No foods recognized. Try a clearer photo or description.'),
 };

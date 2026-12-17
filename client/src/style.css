@@ -41,7 +41,7 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
-button:disabled, button[aria-disabled="true"] { opacity: .65; cursor: default; }
+button:disabled, button[aria-disabled="true"] { opacity: .65; cursor: not-allowed; }
 .switch { display: inline-flex; padding: .25rem; background: #f0f3ed; border-radius: 2rem; }
 .switch button { font-size: .92rem; min-height: 2.75rem; padding: .5rem 1rem; }
 button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #183d3026; }

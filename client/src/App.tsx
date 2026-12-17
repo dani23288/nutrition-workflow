@@ -3,14 +3,14 @@ import { DiaryPanel } from './diary/DiaryPanel';
 import { useDiary } from './diary/useDiary';
 import { MealInput } from './meal/MealInput';
 import { ReviewMeal } from './meal/ReviewMeal';
-import { readyMessage } from './meal/meal.utils';
+import { quotaLabel, readyMessage } from './meal/meal.utils';
 import { useMealAnalysis } from './meal/useMealAnalysis';
 
 export function App() {
   const diary = useDiary();
   const workflow = useMealAnalysis(diary);
   const signedIn = Boolean(diary.authorization);
-  const { estimate, saveState } = workflow;
+  const { review, correction, quota, saveState } = workflow;
 
   return (
     <main>
@@ -20,12 +20,13 @@ export function App() {
       <h1>What did you eat?</h1>
       <p>Describe your meal or add a photo to estimate ingredients and portions.</p>
       <MealInput {...workflow} />
+      {quota !== undefined && <p role="status">{quotaLabel(quota)}</p>}
       <div role="status" className="sr-only">
-        {estimate && saveState.status !== 'saved' && readyMessage(estimate.items.length)}
+        {review && saveState.status !== 'saved' && readyMessage(review.items.length)}
       </div>
-      {estimate && <ReviewMeal {...workflow} estimate={estimate} signedIn={signedIn} />}
+      {review && <ReviewMeal {...workflow} review={review} signedIn={signedIn} />}
       <DiaryPanel signedIn={signedIn} state={diary.state} signIn={diary.signIn} signOut={diary.signOut}
-        refresh={diary.refresh} saving={saveState.status === 'saving'} />
+        refresh={diary.refresh} saving={saveState.status === 'saving' || correction?.status === 'pending'} />
       <ApiStatus />
     </main>
   );
