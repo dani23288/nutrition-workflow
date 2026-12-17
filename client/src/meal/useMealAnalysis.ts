@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { calculateNutrition } from '../../../shared/nutrition/nutrition.utils';
-import { analyzeMeal, MealError, reAnalyzeFoods, saveMeal } from '../api/meal-api';
+import { analyzeMeal, MealError, reAnalyzeFoods, saveReviewedMealRequest } from '../api/meal-api';
 import { retryable } from '../api/meal-api.utils';
 import type { Diary } from '../diary/diary.types';
 import { labels } from './meal.consts';
@@ -38,10 +38,10 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary): Wor
     setSaveState({ status: 'editing' });
   }
 
-  async function runAnalysis(work: () => Promise<void>, onError: (error: unknown) => void): Promise<void> {
+  async function runAnalysisRequest(requestAnalysis: () => Promise<void>, onError: (error: unknown) => void): Promise<void> {
     pending.current = true;
     try {
-      await work();
+      await requestAnalysis();
     } catch (problem) {
       if (problem instanceof MealError && problem.status === 401) signOut();
       onError(problem);
@@ -55,7 +55,7 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary): Wor
     if (locked || pending.current) return;
     clear();
     setBusy(true);
-    await runAnalysis(async () => {
+    await runAnalysisRequest(async () => {
       const result = await analyzeMeal(authorization, input);
       setDraft(toIngredientDrafts(result));
     }, problem => {
@@ -71,7 +71,7 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary): Wor
   async function reAnalyze(): Promise<void> {
     if (!canReanalyze || pending.current) return;
     setCorrection({ status: 'pending' });
-    await runAnalysis(async () => {
+    await runAnalysisRequest(async () => {
       const { nutritionPer100g } = await reAnalyzeFoods(authorization, { names: changes.map(change => change.name) });
       if (nutritionPer100g.length !== changes.length) throw new Error(labels.correctionFailed);
       setDraft(applyIngredientEstimates(draft, changes, nutritionPer100g));
@@ -82,14 +82,14 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary): Wor
     });
   }
 
-  async function save(): Promise<void> {
+  async function saveReviewedMeal(): Promise<void> {
     if (!authorization || !review?.totals || !namesValid || pending.current) return;
     if (saveState.status !== 'editing' && saveState.status !== 'retry') return;
     const attempt = saveState.status === 'retry' ? saveState.attempt : { id: crypto.randomUUID(), meal: { items } };
     pending.current = true;
     setSaveState({ status: 'saving', attempt });
     try {
-      await saveMeal(authorization, attempt.id, attempt.meal);
+      await saveReviewedMealRequest(authorization, attempt.id, attempt.meal);
       setSaveState({ status: 'saved' });
       void refresh();
     } catch (problem) {
@@ -107,6 +107,6 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary): Wor
 
   return {
     draft, review, busy, error, correction, canReanalyze, namesValid, quota,
-    saveState, locked, analyze, editIngredient, reAnalyze, save, clear,
+    saveState, locked, analyze, editIngredient, reAnalyze, save: saveReviewedMeal, clear,
   };
 }

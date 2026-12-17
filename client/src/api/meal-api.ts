@@ -57,7 +57,7 @@ export function loadAnalysisQuota(authorization: string, abort: AbortSignal): Pr
   return request(mealsUrl + '/quota', authorization, { signal }, analysisQuotaSchema);
 }
 
-export function saveMeal(authorization: string, id: string, meal: ReviewedMeal): Promise<SavedMeal> {
+export function saveReviewedMealRequest(authorization: string, id: string, meal: ReviewedMeal): Promise<SavedMeal> {
   return request(mealsUrl, authorization, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': id },
