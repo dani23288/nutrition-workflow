@@ -6,6 +6,7 @@ export function localDay(now: Date) {
   end.setHours(0, 0, 0, 0);
   return {
     query: new URLSearchParams({ start: start.toISOString(), end: end.toISOString() }),
+    start: start.getTime(),
     midnight: end.getTime(),
   };
 }

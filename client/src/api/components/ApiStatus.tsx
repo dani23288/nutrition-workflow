@@ -1,4 +1,4 @@
-import { useApiStatus } from './useApiStatus';
+import { useApiStatus } from '../hooks/useApiStatus';
 
 export function ApiStatus() {
   const { unavailable, checkHealth } = useApiStatus();

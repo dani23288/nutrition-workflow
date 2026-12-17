@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 import { act, createElement } from 'react';
 
-const { window } = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true });
+const { window } = new JSDOM('<div id="root"></div>', { pretendToBeVisual: true, url: 'http://localhost:5173/' });
 const { document, FormData, Event } = window;
 Object.assign(globalThis, { window, document, FormData, IS_REACT_ACT_ENVIRONMENT: true });
 const { createRoot } = await import('react-dom/client');
@@ -85,25 +85,29 @@ function grams(index) {
   return `.review-item:nth-child(${index}) [type=number]`;
 }
 
-test('labels each portion, analysis, save, and quota state', async () => {
-  const { amountLabel, analysisLabel, saveStatus, quotaLabel } = await vite.ssrLoadModule('/src/meal/utils/meal.utils.ts');
-  assert.equal(amountLabel(null, item), 'Enter a positive amount');
-  assert.equal(amountLabel(70, item), 'Edited amount');
-  assert.equal(amountLabel(100, { ...item, amountSource: 'stated' }), 'Stated amount');
-  assert.equal(amountLabel(100, item), 'Estimated amount');
-
-  for (const [mode, subject] of [['text', 'description'], ['photo', 'photo']]) {
-    assert.equal(analysisLabel(mode, false), 'Analyze ' + subject);
-    assert.equal(analysisLabel(mode, false, true), 'Retry ' + subject);
-    assert.equal(analysisLabel(mode, true), 'Analyzing ' + subject + '…');
-    assert.equal(analysisLabel(mode, true, true), 'Analyzing ' + subject + '…');
-  }
-
-  assert.equal(saveStatus(true, totals), 'Saving…');
-  assert.equal(saveStatus(false, null), 'A complete total needs an amount and estimated nutrition for each food.');
-  assert.match(saveStatus(false, totals), /^100 kcal/);
+test('labels missing portions and quota states', async () => {
+  const { clarificationFor, toIngredientDrafts, quotaLabel } = await vite.ssrLoadModule('/src/meal/utils/meal.utils.ts');
+  const [draft] = toIngredientDrafts({ items: [item], totals });
+  assert.equal(clarificationFor(draft, null), 'Enter a positive amount');
+  assert.equal(clarificationFor(draft, 100), undefined);
   assert.equal(quotaLabel(null), 'Could not load the daily analysis count.');
   assert.equal(quotaLabel({ remaining: 0, limit: 3 }), '0 of 3 analyses left today');
+});
+
+test('remembers an explicit theme across app mounts and lets System follow the browser', async context => {
+  const key = 'nutrition-workflow-theme';
+  window.localStorage.setItem(key, 'dark');
+  context.after(() => window.localStorage.removeItem(key));
+  await render(context, (_, init) => diary(init));
+  const theme = find('[aria-label=Theme]');
+  assert.equal(theme.value, 'dark');
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  await act(async () => {
+    theme.value = 'system';
+    theme.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  assert.equal(document.documentElement.dataset.theme, 'system');
+  assert.equal(window.localStorage.getItem(key), null);
 });
 
 test('mobile sign-in preserves case and password whitespace and trims the owner', async context => {
@@ -137,10 +141,40 @@ test('a failed initial load offers a retry and restores sign-in', async context 
   assert.ok(button('Sign out'));
 });
 
-test('disabled diary leaves local analysis available', async context => {
+test('analysis stays behind sign-in when the diary is disabled', async context => {
   await render(context, () => Response.json({ code: 'DIARY_DISABLED' }, { status: 404 }));
   assert.equal(find('.diary'), null);
+  assert.equal(find('textarea'), null);
+  assert.match(find('[role=alert]').textContent, /not configured/);
+});
+
+test('the composer switches between a description and a photo without submitting both', async context => {
+  const requests = [];
+  context.mock.method(URL, 'createObjectURL', () => 'blob:preview');
+  context.mock.method(URL, 'revokeObjectURL', () => {});
+  await render(context, (_, init) => diary(init), {
+    analyze: init => {
+      requests.push({ text: init.body.get('text'), photo: init.body.get('photo')?.name });
+      return Response.json({ items: [item], totals });
+    },
+  });
+  await signIn();
+  await edit('textarea', 'rice');
+  assert.ok(find('[type=file]:disabled'));
+  await click('Clear description');
+  const picker = find('[type=file]:enabled');
+  const file = new window.File(['photo'], 'lunch.jpg', { type: 'image/jpeg' });
+  await act(async () => {
+    Object.defineProperty(picker, 'files', { value: [file] });
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  assert.ok(find('textarea:disabled'));
+  assert.match(find('.selected-photo').textContent, /lunch.jpg/);
+  await click('Remove photo');
   assert.ok(find('textarea:enabled'));
+  await act(async () => { picker.dispatchEvent(new Event('change', { bubbles: true })); });
+  await click('Analyze meal');
+  assert.deepEqual(requests, [{ text: null, photo: 'lunch.jpg' }]);
 });
 
 test('edits grams locally, counts reverted names as unchanged and saves a rename with its prior estimate', async context => {
@@ -163,7 +197,7 @@ test('edits grams locally, counts reverted names as unchanged and saves a rename
   await signIn();
   assert.match(document.body.textContent, /20 of 20 analyses left today/);
   await edit('textarea', 'rice');
-  await click('Analyze description');
+  await click('Analyze meal');
   assert.match(document.body.textContent, /19 of 20 analyses left today/);
   assert.ok(button('Re-analyze').disabled);
   await edit(grams(1), '150');
@@ -209,12 +243,12 @@ test('an initial analysis failure refreshes quota and leaves the description rea
   });
   await signIn();
   await edit('textarea', description);
-  await click('Analyze description');
+  await click('Analyze meal');
   assert.equal(find('textarea').value, description);
   assert.match(find('.meal-input [role=alert]').textContent, /timed out/);
   assert.deepEqual(requests, [description]);
   assert.deepEqual(quotaReads, [20, 19]);
-  await click('Retry description');
+  await click('Retry analysis');
   assert.match(reviewTotal(), /100 kcal/);
   assert.deepEqual(requests, [description, description]);
   assert.deepEqual(quotaReads, [20, 19, 18]);
@@ -224,14 +258,15 @@ test('a network failure shows the fallback analysis message and a retry', async 
   await render(context, (_, init) => diary(init), {
     analyze: () => { throw new TypeError('Network error'); },
   });
+  await signIn();
   await edit('textarea', 'rice');
-  await click('Analyze description');
+  await click('Analyze meal');
   assert.equal(find('.meal-input [role=alert]').textContent,
     'Meal analysis did not finish. Check your connection and try again.');
-  assert.ok(button('Retry description').matches(':enabled'));
+  assert.ok(button('Retry analysis').matches(':enabled'));
 });
 
-test('batches renamed foods, preserves the draft on failure, and refreshes quota through 429', async context => {
+test('batches renamed foods and preserves the draft on failure and at the analysis limit', async context => {
   const items = [item, { ...item, name: 'tofu' }, { ...item, name: 'corn' }, { ...item, name: 'egg' }];
   const names = ['beans', 'peas', 'beans'];
   const estimates = [140, 120, 140].map(kcal => ({ ...totals, kcal }));
@@ -259,7 +294,7 @@ test('batches renamed foods, preserves the draft on failure, and refreshes quota
   });
   await signIn();
   await edit('textarea', 'rice, tofu, corn and egg');
-  await click('Analyze description');
+  await click('Analyze meal');
   await edit(foodName(1), names[0]);
   await edit(foodName(2), names[1]);
   await edit(foodName(3), names[2]);
@@ -272,7 +307,7 @@ test('batches renamed foods, preserves the draft on failure, and refreshes quota
   });
   assert.deepEqual(requests, [{ names }]);
   assert.ok(button('Save').disabled);
-  assert.ok(button('Close review').disabled);
+  assert.ok(button('Sign out').disabled);
   assert.match(find('.ingredients').textContent, /Re-analyzing changed foods/);
   await act(async () => finishAttempt(Response.json({ nutritionPer100g: estimates.slice(0, 1) })));
   assert.match(find('.ingredients [role=alert]').textContent, /Could not update nutrition/);
@@ -286,14 +321,12 @@ test('batches renamed foods, preserves the draft on failure, and refreshes quota
   assert.ok(button('Re-analyze').disabled);
   assert.equal(find(grams(1)).value, '50');
   assert.equal(find(grams(4)).value, '150');
-  assert.match(find('.review-item small[dir=auto]').textContent, /rice/);
   assert.match(document.body.textContent, /0 of 3 analyses left today/);
   await click('Re-analyze');
   assert.deepEqual(requests, [{ names }, { names }]);
   await edit(foodName(1), 'lentils');
-  await click('Re-analyze');
-  assert.deepEqual(requests.at(-1), { names: ['lentils'] });
-  assert.match(find('.ingredients [role=alert]').textContent, /Daily estimate limit reached/);
+  assert.ok(button('Re-analyze').disabled);
+  assert.match(find('.quota').textContent, /Daily analysis limit reached/);
   await edit(foodName(1), 'beans');
   await edit(grams(4), '50');
   assert.ok(button('Re-analyze').disabled);
@@ -305,7 +338,7 @@ test('batches renamed foods, preserves the draft on failure, and refreshes quota
     { name: 'beans', grams: 100, nutritionPer100g: estimates[2] },
     { name: 'egg', grams: 50, nutritionPer100g: totals },
   ] }]);
-  assert.deepEqual(quotaReads, [3, 2, 1, 0, 0]);
+  assert.deepEqual(quotaReads, [3, 2, 1, 0]);
 });
 
 test('an unchanged food with missing nutrition needs clarification and a complete meal needs grams', async context => {
@@ -322,7 +355,7 @@ test('an unchanged food with missing nutrition needs clarification and a complet
   });
   await signIn();
   await edit('textarea', 'rice');
-  await click('Analyze description');
+  await click('Analyze meal');
   assert.match(document.body.textContent, /Could not load the daily analysis count/);
   assert.ok(button('Save').disabled);
   assert.ok(button('Re-analyze').disabled);
@@ -341,7 +374,7 @@ test('an unchanged food with missing nutrition needs clarification and a complet
   assert.deepEqual(saves, [{ items: [{ name: 'cooked rice', grams: 50, nutritionPer100g: totals }] }]);
 });
 
-test('closing a corrected review discards the changes without a diary write', async context => {
+test('switching screens preserves the review and discarding clears it without a diary write', async context => {
   const saves = [];
   await render(context, (_, init) => {
     if (init.method === 'POST') saves.push(init.body);
@@ -349,14 +382,21 @@ test('closing a corrected review discards the changes without a diary write', as
   });
   await signIn();
   await edit('textarea', 'rice');
-  await click('Analyze description');
+  await click('Analyze meal');
   await edit('[type=number]', '200');
   await edit('[name=food-name]', 'beans');
-  await click('Close review');
+  await click('Diary');
+  await click('Log meal');
+  await click('Resume meal');
+  assert.equal(find('[type=number]').value, '200');
+  assert.equal(find('[name=food-name]').value, 'beans');
+  await click('← Back to meal');
+  await click('Discard meal');
   assert.equal(find('.ingredients'), null);
-  assert.equal(find('textarea').value, 'rice');
+  assert.equal(find('textarea').value, '');
   assert.deepEqual(saves, []);
-  await click('Analyze description');
+  await edit('textarea', 'rice');
+  await click('Analyze meal');
   assert.equal(find('[name=food-name]').value, 'rice');
   assert.equal(find('[type=number]').value, '100');
 });
@@ -375,27 +415,28 @@ test('pending save locks input and a timeout after commit retries the original k
   });
   await signIn();
   await edit('textarea', 'rice');
-  await click('Analyze description');
+  await click('Analyze meal');
   await act(async () => {
     button('Save').click();
     button('Save').click();
   });
   assert.equal(requests.length, 1);
-  for (const control of [find('textarea'), find('[type=number]'), button('Photo'),
-    button('Analyze description'), button('Close review'), button('Sign out')]) {
+  for (const control of [find('[type=number]'), button('Saving'), button('Sign out')]) {
     assert.ok(control.matches(':disabled'));
   }
-  await click('Photo');
-  assert.equal(find('textarea').value, 'rice');
   await act(async () => timeout(new DOMException('timeout', 'TimeoutError')));
   assert.match(find('.ingredients [role=alert]').textContent, /Could not confirm the save/);
-  assert.ok(find('textarea:disabled'));
+  assert.ok(find('[type=number]:enabled'));
+  await edit(grams(1), '150');
   await click('Retry save');
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[0], requests[1]);
   assert.equal(committed.size, 1);
-  assert.match(document.body.textContent, /Meal saved/);
-  assert.ok(find('textarea:enabled'));
+  assert.match(document.body.textContent, /Meal saved.*newer edits/);
+  assert.match(find('summary').textContent, /rice.*100 kcal/);
+  await click('Log meal');
+  await click('Resume meal');
+  assert.equal(find('[type=number]').value, '150');
 });
 
 for (const trigger of ['timer', 'visibilitychange']) {

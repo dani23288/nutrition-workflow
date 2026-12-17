@@ -1,33 +1,36 @@
-import { ApiStatus } from './components/ApiStatus';
-import { DiaryPanel } from './diary/DiaryPanel';
-import { useDiary } from './diary/useDiary';
-import { MealInput } from './meal/components/MealInput';
-import { ReviewMeal } from './meal/components/ReviewMeal';
-import { quotaLabel, readyMessage } from './meal/utils/meal.utils';
-import { useMealAnalysis } from './meal/hooks/useMealAnalysis';
+import { SignInForm } from './diary/components/SignInForm';
+import { useDiary } from './diary/hooks/useDiary';
+import { Journal } from './journal/components/Journal';
+import { JournalHeader } from './journal/components/JournalHeader';
+import { useScreenFocus } from './journal/hooks/useScreenFocus';
 
 export function App() {
   const diary = useDiary();
-  const workflow = useMealAnalysis(diary);
-  const signedIn = Boolean(diary.authorization);
-  const { review, correction, quota, saveState } = workflow;
+  const { authorization, state } = diary;
+  const main = useScreenFocus(authorization ? 'journal' : 'sign-in');
+
+  if (authorization) return <Journal key={authorization} diary={diary} />;
 
   return (
-    <main>
-      <header>
-        <div className="brand"><span className="sprout" aria-hidden="true" />Nutrition Workflow</div>
-      </header>
-      <h1>What did you eat?</h1>
-      <p>Describe your meal or add a photo to estimate ingredients and portions.</p>
-      <MealInput {...workflow} />
-      {quota !== undefined && <p role="status">{quotaLabel(quota)}</p>}
-      <div role="status" className="sr-only">
-        {review && saveState.status !== 'saved' && readyMessage(review.items.length)}
-      </div>
-      {review && <ReviewMeal {...workflow} review={review} signedIn={signedIn} />}
-      <DiaryPanel signedIn={signedIn} state={diary.state} signIn={diary.signIn} signOut={diary.signOut}
-        refresh={diary.refresh} saving={saveState.status === 'saving' || correction?.status === 'pending'} />
-      <ApiStatus />
-    </main>
+    <>
+      <JournalHeader />
+      <main className="journal-main sign-in-layout" ref={main}>
+        <section className="sign-in">
+          <h1 tabIndex={-1} data-screen-heading>Sign in</h1>
+          {state.status === 'loading' && <p role="status">Connecting…</p>}
+          {state.status === 'disabled' && <p role="alert">Sign-in is unavailable. The meal diary is not configured.</p>}
+          {state.status === 'error' && (
+            <>
+              <p role="alert">{state.error}</p>
+              <button type="button" onClick={diary.refresh}>Retry loading meals</button>
+            </>
+          )}
+          {(state.status === 'signedOut' || state.status === 'signingIn') && (
+            <SignInForm signIn={diary.signIn} pending={state.status === 'signingIn'}
+              error={state.status === 'signedOut' ? state.error : undefined} />
+          )}
+        </section>
+      </main>
+    </>
   );
 }
