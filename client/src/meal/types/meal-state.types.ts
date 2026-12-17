@@ -1,4 +1,4 @@
-import type { ReviewedMeal } from '../../../shared/nutrition/nutrition.types';
+import type { ReviewedMeal } from '../../../../shared/nutrition/nutrition.types';
 
 export type CorrectionStatus = 'pending' | 'error';
 type CorrectionStateByStatus = {

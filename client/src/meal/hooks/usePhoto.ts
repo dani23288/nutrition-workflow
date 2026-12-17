@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { photoError } from '../../../shared/photo/photo-policy.utils';
-import type { PhotoProps } from './meal.types';
+import { photoError } from '../../../../shared/photo/photo-policy.utils';
+import type { PhotoProps } from '../types/meal.types';
 
 export function usePhoto({ photo, onChange }: PhotoProps) {
   const [preview, setPreview] = useState('');

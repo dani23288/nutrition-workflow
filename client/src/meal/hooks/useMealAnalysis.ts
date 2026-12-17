@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { calculateNutrition } from '../../../shared/nutrition/nutrition.utils';
-import { analyzeMeal, MealError, reAnalyzeFoods, saveReviewedMealRequest } from '../api/meal-api';
-import { retryable } from '../api/meal-api.utils';
-import type { Diary } from '../diary/diary.types';
-import { labels } from './meal.consts';
-import type { AnalysisError, CorrectionState, IngredientDraft, IngredientField, SaveState, Workflow } from './meal.types';
-import { applyIngredientEstimates, findIngredientNameChanges, hasValidIngredientName, reviewedItems, toIngredientDrafts } from './meal.utils';
+import { calculateNutrition } from '../../../../shared/nutrition/nutrition.utils';
+import { analyzeMeal, MealError, reAnalyzeFoods, saveReviewedMealRequest } from '../../api/meal-api';
+import { retryable } from '../../api/meal-api.utils';
+import type { Diary } from '../../diary/diary.types';
+import { labels } from '../consts/meal.consts';
+import type { AnalysisError, CorrectionState, IngredientDraft, IngredientField, SaveState, Workflow } from '../types/meal.types';
+import { applyIngredientEstimates, findIngredientNameChanges, hasValidIngredientName, reviewedItems, toIngredientDrafts } from '../utils/meal.utils';
 import { useMealQuota } from './useMealQuota';
 
 export function useMealAnalysis({ authorization, refresh, signOut }: Diary): Workflow {

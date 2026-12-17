@@ -1,8 +1,8 @@
-import { maxNameLength } from '../../../shared/meal/meal.consts';
-import { nutritionLabel } from '../nutrition.utils';
-import { labels } from './meal.consts';
-import { amountLabel } from './meal.utils';
-import type { IngredientProps } from './meal.types';
+import { maxNameLength } from '../../../../shared/meal/meal.consts';
+import { nutritionLabel } from '../../nutrition.utils';
+import { labels } from '../consts/meal.consts';
+import { amountLabel } from '../utils/meal.utils';
+import type { IngredientProps } from '../types/meal.types';
 
 export function IngredientReview({ draft, item, onChange }: IngredientProps) {
   const { original, name, grams } = draft;

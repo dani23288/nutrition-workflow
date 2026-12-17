@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { loadAnalysisQuota } from '../api/meal-api';
-import type { QuotaRead } from './meal.types';
+import { loadAnalysisQuota } from '../../api/meal-api';
+import type { QuotaRead } from '../types/meal.types';
 
 export function useMealQuota(authorization: string) {
   const [read, setRead] = useState<QuotaRead>();

@@ -1,7 +1,7 @@
-import type { Ingredient } from '../../../shared/meal/meal.types';
-import type { AnalysisQuota } from '../../../shared/diary/diary.types';
-import type { CalculatedMeal, Nutrients } from '../../../shared/nutrition/nutrition.types';
-import type { modes } from './meal.consts';
+import type { Ingredient } from '../../../../shared/meal/meal.types';
+import type { AnalysisQuota } from '../../../../shared/diary/diary.types';
+import type { CalculatedMeal, Nutrients } from '../../../../shared/nutrition/nutrition.types';
+import type { modes } from '../consts/meal.consts';
 
 export type Mode = typeof modes[number];
 export type AnalysisError = { message: string; retryable: boolean };

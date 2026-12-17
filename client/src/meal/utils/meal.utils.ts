@@ -1,10 +1,10 @@
-import type { AnalysisQuota } from '../../../shared/diary/diary.types';
-import type { Ingredient, MealEstimate } from '../../../shared/meal/meal.types';
-import { nutritionItemSchema } from '../../../shared/nutrition/nutrition.schema';
-import type { NutritionItemInput, Nutrients } from '../../../shared/nutrition/nutrition.types';
-import { nutritionLabel } from '../nutrition.utils';
-import { inputLabels, labels } from './meal.consts';
-import type { IngredientDraft, IngredientNameChange, Mode } from './meal.types';
+import type { AnalysisQuota } from '../../../../shared/diary/diary.types';
+import type { Ingredient, MealEstimate } from '../../../../shared/meal/meal.types';
+import { nutritionItemSchema } from '../../../../shared/nutrition/nutrition.schema';
+import type { NutritionItemInput, Nutrients } from '../../../../shared/nutrition/nutrition.types';
+import { nutritionLabel } from '../../nutrition.utils';
+import { inputLabels, labels } from '../consts/meal.consts';
+import type { IngredientDraft, IngredientNameChange, Mode } from '../types/meal.types';
 
 export function amountLabel(grams: number | null, original: Ingredient): string {
   if (grams === null) return labels.missing;

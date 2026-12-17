@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
 import { IngredientReview } from './IngredientReview';
-import { labels } from './meal.consts';
-import type { ReviewProps } from './meal.types';
-import { saveStatus } from './meal.utils';
+import { labels } from '../consts/meal.consts';
+import type { ReviewProps } from '../types/meal.types';
+import { saveStatus } from '../utils/meal.utils';
 
 export function ReviewMeal(props: ReviewProps): ReactElement {
   const { review, signedIn, save, editIngredient, reAnalyze, draft, clear, saveState, locked, correction, canReanalyze, namesValid } = props;

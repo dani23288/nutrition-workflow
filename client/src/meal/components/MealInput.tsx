@@ -1,9 +1,9 @@
-import { maxDescriptionLength } from '../../../shared/meal/meal.consts';
+import { maxDescriptionLength } from '../../../../shared/meal/meal.consts';
 import { PhotoInput } from './PhotoInput';
-import { modes } from './meal.consts';
-import type { MealInputProps } from './meal.types';
-import { analysisLabel } from './meal.utils';
-import { useMealInput } from './useMealInput';
+import { modes } from '../consts/meal.consts';
+import type { MealInputProps } from '../types/meal.types';
+import { analysisLabel } from '../utils/meal.utils';
+import { useMealInput } from '../hooks/useMealInput';
 
 export function MealInput(props: MealInputProps) {
   const { busy, error, analyze } = props;

@@ -1,10 +1,10 @@
 import { ApiStatus } from './components/ApiStatus';
 import { DiaryPanel } from './diary/DiaryPanel';
 import { useDiary } from './diary/useDiary';
-import { MealInput } from './meal/MealInput';
-import { ReviewMeal } from './meal/ReviewMeal';
-import { quotaLabel, readyMessage } from './meal/meal.utils';
-import { useMealAnalysis } from './meal/useMealAnalysis';
+import { MealInput } from './meal/components/MealInput';
+import { ReviewMeal } from './meal/components/ReviewMeal';
+import { quotaLabel, readyMessage } from './meal/utils/meal.utils';
+import { useMealAnalysis } from './meal/hooks/useMealAnalysis';
 
 export function App() {
   const diary = useDiary();

@@ -1,5 +1,5 @@
-import type { AnalysisQuota } from '../../../shared/diary/diary.types';
-import type { CalculatedMeal } from '../../../shared/nutrition/nutrition.types';
+import type { AnalysisQuota } from '../../../../shared/diary/diary.types';
+import type { CalculatedMeal } from '../../../../shared/nutrition/nutrition.types';
 import type { AnalysisError, IngredientDraft, IngredientField } from './meal-input.types';
 import type { CorrectionState, SaveState } from './meal-state.types';
 
