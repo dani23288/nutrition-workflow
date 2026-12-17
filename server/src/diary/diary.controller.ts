@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import type { AnalysisQuota, DiaryMeals, SavedMeal } from '../../../shared/diary/diary.types';
 import { SaveKey } from './save-key.decorator';
 import { reviewedMealSchema } from '../../../shared/nutrition/nutrition.schema';
 import type { ReviewedMeal } from '../../../shared/nutrition/nutrition.types';
@@ -17,13 +18,13 @@ export class DiaryController {
   list(
     @Req() request: OwnerRequest,
     @Query(new SchemaPipe(dayQuery, 'Provide the start and end of a single local day.')) day: DayQuery,
-  ) {
+  ): Promise<DiaryMeals> {
     return this.diary.list(request.mealOwner, day);
   }
 
   @Get('quota')
-  quota(@Req() request: OwnerRequest) {
-    return this.diary.quota(request.mealOwner);
+  quota(@Req() request: OwnerRequest): Promise<AnalysisQuota> {
+    return this.diary.getQuota(request.mealOwner);
   }
 
   @Post()
@@ -31,7 +32,7 @@ export class DiaryController {
     @Req() request: OwnerRequest,
     @SaveKey(new SchemaPipe(saveId, 'Provide a valid save ID.')) key: string,
     @Body(new SchemaPipe(reviewedMealSchema, 'Provide confirmed items.')) meal: ReviewedMeal,
-  ) {
-    return this.diary.save(request.mealOwner, key, meal);
+  ): Promise<SavedMeal> {
+    return this.diary.saveMeal(request.mealOwner, key, meal);
   }
 }

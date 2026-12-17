@@ -40,16 +40,14 @@ export function parseMeal(json: string, text?: string): Meal | null {
   return { items };
 }
 
-export function parseCorrection(json: string, names: readonly string[]): Nutrients[] | null {
+export function parseMealCorrection(json: string, names: readonly string[]): Nutrients[] | null {
   const result = correctionReplySchema.safeParse(parseJson(json));
   if (!result.success || result.data.items.length !== names.length) return null;
 
   const byIndex = new Map(result.data.items.map(item => [item.index, item]));
-  const estimates: Nutrients[] = [];
-  for (const [index, name] of names.entries()) {
+  const estimates = names.map((name, index) => {
     const item = byIndex.get(index);
-    if (!item || item.name !== name || !item.nutritionPer100g) return null;
-    estimates.push(item.nutritionPer100g);
-  }
-  return estimates;
+    return item?.name === name ? item.nutritionPer100g : null;
+  });
+  return estimates.every(estimate => estimate !== null) ? estimates : null;
 }

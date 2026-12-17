@@ -1,8 +1,9 @@
 import { diaryDisabled } from '../../../shared/diary/diary.consts';
 import type { ZodType } from 'zod';
-import { diarySchema, savedMealSchema } from '../../../shared/diary/diary.schema';
-import { analysisQuotaSchema, correctionResponseSchema, estimateSchema } from '../../../shared/meal/meal.schema';
-import type { CorrectionRequest } from '../../../shared/meal/meal.types';
+import { analysisQuotaSchema, diarySchema, savedMealSchema } from '../../../shared/diary/diary.schema';
+import type { AnalysisQuota, DiaryMeals, SavedMeal } from '../../../shared/diary/diary.types';
+import { correctionResponseSchema, estimateSchema } from '../../../shared/meal/meal.schema';
+import type { CorrectionRequest, CorrectionResponse, MealEstimate } from '../../../shared/meal/meal.types';
 import type { ReviewedMeal } from '../../../shared/nutrition/nutrition.types';
 import { mealsUrl, timeouts } from './meal-api.consts';
 import { messageOf } from './meal-api.utils';
@@ -13,7 +14,7 @@ export class MealError extends Error {
   }
 }
 
-async function request<T>(url: string, authorization: string, init: RequestInit, schema: ZodType<T>) {
+async function request<T>(url: string, authorization: string, init: RequestInit, schema: ZodType<T>): Promise<T> {
   const headers = new Headers(init.headers);
   if (authorization) headers.set('Authorization', authorization);
   const response = await fetch(url, { ...init, headers });
@@ -26,33 +27,37 @@ async function request<T>(url: string, authorization: string, init: RequestInit,
   return schema.parse(data);
 }
 
-export function loadDiary(authorization: string, day: URLSearchParams, abort: AbortSignal) {
+export function loadDiary(authorization: string, day: URLSearchParams, abort: AbortSignal): Promise<DiaryMeals> {
   const signal = AbortSignal.any([abort, AbortSignal.timeout(timeouts.diary)]);
   return request(mealsUrl + '?' + day, authorization, { signal }, diarySchema);
 }
 
-export function analyzeMeal(authorization: string, input: string | File) {
+function postAnalysis<T>(path: string, authorization: string, schema: ZodType<T>, init: RequestInit): Promise<T> {
+  return request(mealsUrl + path, authorization, {
+    ...init, method: 'POST', signal: AbortSignal.timeout(timeouts.analyze),
+  }, schema);
+}
+
+export function analyzeMeal(authorization: string, input: string | File): Promise<MealEstimate> {
   const body = new FormData();
   if (typeof input === 'string') body.append('text', input.trim());
   else body.append('photo', input);
-  return request(mealsUrl + '/extract', authorization, {
-    method: 'POST', body, signal: AbortSignal.timeout(timeouts.analyze),
-  }, estimateSchema);
+  return postAnalysis('/extract', authorization, estimateSchema, { body });
 }
 
-export function reanalyzeFoods(authorization: string, input: CorrectionRequest) {
-  return request(mealsUrl + '/reanalyze', authorization, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input), signal: AbortSignal.timeout(timeouts.analyze),
-  }, correctionResponseSchema);
+export function reAnalyzeFoods(authorization: string, input: CorrectionRequest): Promise<CorrectionResponse> {
+  return postAnalysis('/reanalyze', authorization, correctionResponseSchema, {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
 }
 
-export function loadAnalysisQuota(authorization: string, abort: AbortSignal) {
+export function loadAnalysisQuota(authorization: string, abort: AbortSignal): Promise<AnalysisQuota> {
   const signal = AbortSignal.any([abort, AbortSignal.timeout(timeouts.diary)]);
   return request(mealsUrl + '/quota', authorization, { signal }, analysisQuotaSchema);
 }
 
-export function saveMeal(authorization: string, id: string, meal: ReviewedMeal) {
+export function saveMeal(authorization: string, id: string, meal: ReviewedMeal): Promise<SavedMeal> {
   return request(mealsUrl, authorization, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': id },
@@ -61,7 +66,7 @@ export function saveMeal(authorization: string, id: string, meal: ReviewedMeal) 
   }, savedMealSchema);
 }
 
-export async function healthAvailable() {
+export async function healthAvailable(): Promise<boolean> {
   const response = await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(timeouts.health) });
   const data: unknown = await response.json();
   return response.ok && !!data && typeof data === 'object' && 'status' in data && data.status === 'ok';

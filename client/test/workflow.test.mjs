@@ -85,6 +85,27 @@ function grams(index) {
   return `.review-item:nth-child(${index}) [type=number]`;
 }
 
+test('labels each portion, analysis, save, and quota state', async () => {
+  const { amountLabel, analysisLabel, saveStatus, quotaLabel } = await vite.ssrLoadModule('/src/meal/meal.utils.ts');
+  assert.equal(amountLabel(null, item), 'Enter a positive amount');
+  assert.equal(amountLabel(70, item), 'Edited amount');
+  assert.equal(amountLabel(100, { ...item, amountSource: 'stated' }), 'Stated amount');
+  assert.equal(amountLabel(100, item), 'Estimated amount');
+
+  for (const [mode, subject] of [['text', 'description'], ['photo', 'photo']]) {
+    assert.equal(analysisLabel(mode, false), 'Analyze ' + subject);
+    assert.equal(analysisLabel(mode, false, true), 'Retry ' + subject);
+    assert.equal(analysisLabel(mode, true), 'Analyzing ' + subject + '…');
+    assert.equal(analysisLabel(mode, true, true), 'Analyzing ' + subject + '…');
+  }
+
+  assert.equal(saveStatus(true, totals), 'Saving…');
+  assert.equal(saveStatus(false, null), 'A complete total needs an amount and estimated nutrition for each food.');
+  assert.match(saveStatus(false, totals), /^100 kcal/);
+  assert.equal(quotaLabel(null), 'Could not load the daily analysis count.');
+  assert.equal(quotaLabel({ remaining: 0, limit: 3 }), '0 of 3 analyses left today');
+});
+
 test('mobile sign-in preserves case and password whitespace and trims the owner', async context => {
   const attempts = [];
   await render(context, (_, init) => {
@@ -199,6 +220,17 @@ test('an initial analysis failure refreshes quota and leaves the description rea
   assert.deepEqual(quotaReads, [20, 19, 18]);
 });
 
+test('a network failure shows the fallback analysis message and a retry', async context => {
+  await render(context, (_, init) => diary(init), {
+    analyze: () => { throw new TypeError('Network error'); },
+  });
+  await edit('textarea', 'rice');
+  await click('Analyze description');
+  assert.equal(find('.meal-input [role=alert]').textContent,
+    'Meal analysis did not finish. Check your connection and try again.');
+  assert.ok(button('Retry description').matches(':enabled'));
+});
+
 test('batches renamed foods, preserves the draft on failure, and refreshes quota through 429', async context => {
   const items = [item, { ...item, name: 'tofu' }, { ...item, name: 'corn' }, { ...item, name: 'egg' }];
   const names = ['beans', 'peas', 'beans'];
@@ -241,6 +273,7 @@ test('batches renamed foods, preserves the draft on failure, and refreshes quota
   assert.deepEqual(requests, [{ names }]);
   assert.ok(button('Save').disabled);
   assert.ok(button('Close review').disabled);
+  assert.match(find('.ingredients').textContent, /Re-analyzing changed foods/);
   await act(async () => finishAttempt(Response.json({ nutritionPer100g: estimates.slice(0, 1) })));
   assert.match(find('.ingredients [role=alert]').textContent, /Could not update nutrition/);
   assert.match(reviewTotal(), /400 kcal/);
@@ -295,6 +328,9 @@ test('an unchanged food with missing nutrition needs clarification and a complet
   assert.ok(button('Re-analyze').disabled);
   assert.match(find('.review-item').textContent, /Clarify the food name/);
   assert.deepEqual(requests, []);
+  await edit(foodName(1), ' ');
+  assert.match(find('.ingredients').textContent, /Enter a name for each food/);
+  assert.ok(button('Re-analyze').disabled);
   await edit(foodName(1), 'cooked rice');
   await click('Re-analyze');
   assert.deepEqual(requests, [{ names: ['cooked rice'] }]);

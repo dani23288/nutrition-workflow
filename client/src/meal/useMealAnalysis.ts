@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react';
 import { calculateNutrition } from '../../../shared/nutrition/nutrition.utils';
-import { analyzeMeal, MealError, reanalyzeFoods, saveMeal } from '../api/meal-api';
+import { analyzeMeal, MealError, reAnalyzeFoods, saveMeal } from '../api/meal-api';
 import { retryable } from '../api/meal-api.utils';
 import type { Diary } from '../diary/diary.types';
 import { labels } from './meal.consts';
-import type { AnalysisError, CorrectionState, IngredientDraft, SaveState } from './meal.types';
-import { applyCorrections, changedNames, ingredientDrafts, reviewedItems, validName } from './meal.utils';
+import type { AnalysisError, CorrectionState, IngredientDraft, IngredientField, SaveState, Workflow } from './meal.types';
+import { applyIngredientEstimates, findIngredientNameChanges, hasValidIngredientName, reviewedItems, toIngredientDrafts } from './meal.utils';
 import { useMealQuota } from './useMealQuota';
 
-export function useMealAnalysis({ authorization, refresh, signOut }: Diary) {
+export function useMealAnalysis({ authorization, refresh, signOut }: Diary): Workflow {
   const { quota, refreshQuota } = useMealQuota(authorization);
   const [draft, setDraft] = useState<IngredientDraft[]>([]);
   const [busy, setBusy] = useState(false);
@@ -19,11 +19,11 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary) {
   const locked = saveState.status === 'saving' || saveState.status === 'retry' || correction?.status === 'pending';
   const items = reviewedItems(draft);
   const review = items.length ? calculateNutrition(items) : undefined;
-  const changes = changedNames(draft);
-  const namesValid = draft.every(validName);
-  const canReanalyze = !locked && namesValid && changes.size > 0;
+  const changes = findIngredientNameChanges(draft);
+  const namesValid = draft.every(hasValidIngredientName);
+  const canReanalyze = !locked && namesValid && changes.length > 0;
 
-  function clear() {
+  function clear(): void {
     if (pending.current || locked) return;
     setError(undefined);
     setDraft([]);
@@ -31,63 +31,65 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary) {
     setSaveState({ status: 'editing' });
   }
 
-  function editIngredient(index: number, field: 'name' | 'grams', value: string) {
+  function editIngredient(index: number, field: IngredientField, value: string): void {
     if (locked || pending.current) return;
     setDraft(current => current.map((item, position) => position === index ? { ...item, [field]: value } : item));
     if (field === 'name') setCorrection(undefined);
     setSaveState({ status: 'editing' });
   }
 
-  async function analyze(input: string | File) {
+  async function runAnalysis(work: () => Promise<void>, onError: (error: unknown) => void): Promise<void> {
+    pending.current = true;
+    try {
+      await work();
+    } catch (problem) {
+      if (problem instanceof MealError && problem.status === 401) signOut();
+      onError(problem);
+    } finally {
+      pending.current = false;
+      refreshQuota();
+    }
+  }
+
+  async function analyze(input: string | File): Promise<void> {
     if (locked || pending.current) return;
     clear();
-    pending.current = true;
     setBusy(true);
-    try {
+    await runAnalysis(async () => {
       const result = await analyzeMeal(authorization, input);
-      setDraft(ingredientDrafts(result));
-    } catch (problem) {
+      setDraft(toIngredientDrafts(result));
+    }, problem => {
       if (problem instanceof MealError) {
-        if (problem.status === 401) signOut();
         setError({ message: problem.message, retryable: retryable(problem.status) });
       } else {
         setError({ message: labels.analysisFailed, retryable: true });
       }
-    } finally {
-      pending.current = false;
-      setBusy(false);
-      refreshQuota();
-    }
+    });
+    setBusy(false);
   }
 
-  async function reanalyze() {
+  async function reAnalyze(): Promise<void> {
     if (!canReanalyze || pending.current) return;
-    pending.current = true;
     setCorrection({ status: 'pending' });
-    try {
-      const { nutritionPer100g } = await reanalyzeFoods(authorization, { names: [...changes.values()] });
-      if (nutritionPer100g.length !== changes.size) throw new Error(labels.correctionFailed);
-      setDraft(applyCorrections(draft, changes, nutritionPer100g));
+    await runAnalysis(async () => {
+      const { nutritionPer100g } = await reAnalyzeFoods(authorization, { names: changes.map(change => change.name) });
+      if (nutritionPer100g.length !== changes.length) throw new Error(labels.correctionFailed);
+      setDraft(applyIngredientEstimates(draft, changes, nutritionPer100g));
       setCorrection(undefined);
-    } catch (problem) {
-      if (problem instanceof MealError && problem.status === 401) signOut();
+    }, problem => {
       const message = problem instanceof MealError ? problem.message : labels.correctionFailed;
       setCorrection({ status: 'error', message });
-    } finally {
-      pending.current = false;
-      refreshQuota();
-    }
+    });
   }
 
-  async function save() {
+  async function save(): Promise<void> {
     if (!authorization || !review?.totals || !namesValid || pending.current) return;
     if (saveState.status !== 'editing' && saveState.status !== 'retry') return;
-    const id = saveState.status === 'retry' ? saveState.id : crypto.randomUUID();
-    const meal = saveState.status === 'retry' ? saveState.meal : { items };
+    const attempt = saveState.status === 'retry' ? saveState.attempt : { id: crypto.randomUUID(), meal: { items } };
     pending.current = true;
-    setSaveState({ status: 'saving' });
+    setSaveState({ status: 'saving', attempt });
     try {
-      await saveMeal(authorization, id, meal);
+      await saveMeal(authorization, attempt.id, attempt.meal);
       setSaveState({ status: 'saved' });
       void refresh();
     } catch (problem) {
@@ -96,7 +98,7 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary) {
       if (problem instanceof MealError && [400, 422].includes(problem.status)) {
         setSaveState({ status: 'editing', error });
       } else {
-        setSaveState({ status: 'retry', id, meal, error });
+        setSaveState({ status: 'retry', attempt, error });
       }
     } finally {
       pending.current = false;
@@ -105,6 +107,6 @@ export function useMealAnalysis({ authorization, refresh, signOut }: Diary) {
 
   return {
     draft, review, busy, error, correction, canReanalyze, namesValid, quota,
-    saveState, locked, analyze, editIngredient, reanalyze, save, clear,
+    saveState, locked, analyze, editIngredient, reAnalyze, save, clear,
   };
 }

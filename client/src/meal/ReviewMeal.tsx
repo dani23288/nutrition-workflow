@@ -1,13 +1,14 @@
+import type { ReactElement } from 'react';
 import { IngredientReview } from './IngredientReview';
 import { labels } from './meal.consts';
 import type { ReviewProps } from './meal.types';
 import { saveStatus } from './meal.utils';
 
-export function ReviewMeal(props: ReviewProps) {
-  const { review, signedIn, save, editIngredient, reanalyze, draft, clear, saveState, locked, correction, canReanalyze, namesValid } = props;
+export function ReviewMeal(props: ReviewProps): ReactElement {
+  const { review, signedIn, save, editIngredient, reAnalyze, draft, clear, saveState, locked, correction, canReanalyze, namesValid } = props;
   if (saveState.status === 'saved') return <p role="status">Meal saved to the diary.</p>;
   const saving = saveState.status === 'saving';
-  const updating = correction?.status === 'pending';
+  const isUpdating = correction?.status === 'pending';
   return (
     <section className="ingredients" aria-labelledby="ingredients-heading">
       <h2 id="ingredients-heading">Review your estimate</h2>
@@ -25,15 +26,15 @@ export function ReviewMeal(props: ReviewProps) {
         <p role="status">{saveStatus(saving, review.totals)}</p>
         {!namesValid && <p>{labels.missingName}</p>}
         <div className="actions">
-          <button type="button" disabled={!canReanalyze} onClick={() => void reanalyze()}>
+          <button type="button" disabled={!canReanalyze} onClick={() => void reAnalyze()}>
             Re-analyze
           </button>
-          {signedIn && <button type="submit" className="submit" disabled={!review.totals || !namesValid || saving || updating}>
+          {signedIn && <button type="submit" className="submit" disabled={!review.totals || !namesValid || saving || isUpdating}>
             {saveState.status === 'retry' ? 'Retry save' : 'Save'}
           </button>}
           <button type="button" disabled={locked} onClick={clear}>Close review</button>
         </div>
-        {updating && <p role="status">{labels.correctionPending}</p>}
+        {isUpdating && <p role="status">{labels.correctionPending}</p>}
         {correction?.status === 'error' && <p role="alert">{correction.message}</p>}
         {('error' in saveState && saveState.error) && <p role="alert">{saveState.error}</p>}
       </form>

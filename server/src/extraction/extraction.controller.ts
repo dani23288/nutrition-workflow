@@ -5,7 +5,7 @@ import type { MealRequest } from '../access/access.types';
 import { MealAccessGuard } from '../access/meal-access.guard';
 import { ExtractionService } from './extraction.service';
 import { correctionRequestSchema } from '../../../shared/meal/meal.schema';
-import type { CorrectionRequest, MealInput } from '../../../shared/meal/meal.types';
+import type { CorrectionRequest, CorrectionResponse, MealEstimate, MealInput } from '../../../shared/meal/meal.types';
 import { SchemaPipe } from '../validation/schema.pipe';
 import { correctionInputError, uploadLimits } from './extraction.consts';
 import { MealSource } from './meal-source.decorator';
@@ -23,16 +23,16 @@ export class ExtractionController {
   extract(
     @Req() request: MealRequest,
     @MealSource(InputPipe) input: MealInput,
-  ) {
-    return this.extraction.extract(request.mealOwner, input);
+  ): Promise<MealEstimate> {
+    return this.extraction.extractMeal(request.mealOwner, input);
   }
 
   @Post('reanalyze')
   @HttpCode(200)
-  reanalyze(
+  reAnalyze(
     @Req() request: MealRequest,
     @Body(new SchemaPipe(correctionRequestSchema, correctionInputError)) input: CorrectionRequest,
-  ) {
-    return this.extraction.reanalyze(request.mealOwner, input);
+  ): Promise<CorrectionResponse> {
+    return this.extraction.reAnalyzeMeal(request.mealOwner, input);
   }
 }
