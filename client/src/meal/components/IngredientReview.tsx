@@ -1,23 +1,28 @@
 import { maxNameLength } from '../../../../shared/meal/meal.consts';
-import { nutritionLabel } from '../../nutrition.utils';
 import { labels } from '../consts/meal.consts';
-import { amountLabel } from '../utils/meal.utils';
 import type { IngredientProps } from '../types/meal.types';
+import { clarificationFor } from '../utils/meal.utils';
 
-export function IngredientReview({ draft, item, onChange }: IngredientProps) {
-  const { original, name, grams } = draft;
+export function IngredientReview({ draft, item, index, onChange }: IngredientProps) {
+  const clarification = clarificationFor(draft, item.grams);
+  const hintId = `ingredient-${index}-hint`;
   return (
-    <div className="review-item">
-      <label>Food name <input type="text" name="food-name" dir="auto" maxLength={maxNameLength} value={name}
-        onChange={event => onChange('name', event.target.value)} /></label>
-      {original.originalText && <small dir="auto">{original.originalText}</small>}
-      <label>Grams <input type="number" step="any" inputMode="decimal" value={grams}
-        onChange={event => onChange('grams', event.target.value)} /></label>
-      <small>{amountLabel(item.grams, original)}</small>
-      {name.trim() === original.name && item.grams === original.grams && original.clarificationQuestion &&
-        <small className="review">{original.clarificationQuestion}</small>}
-      {item.nutrition && <small>{nutritionLabel(item.nutrition)}</small>}
-      {!item.nutritionPer100g && <small className="review">{labels.missingNutrition}</small>}
+    <div className={clarification ? 'review-item attention' : 'review-item'}>
+      <label>
+        <span className="sr-only">Ingredient {index + 1} name</span>
+        <input type="text" name="food-name" dir="auto" maxLength={maxNameLength} value={draft.name}
+          aria-describedby={clarification && !item.nutritionPer100g ? hintId : undefined}
+          onChange={event => onChange('name', event.target.value)} />
+      </label>
+      <label className="portion-field">
+        <span aria-hidden="true">g</span>
+        <span className="sr-only">Ingredient {index + 1} grams</span>
+        <input type="number" step="any" inputMode="decimal" value={draft.grams}
+          aria-describedby={clarification ? hintId : undefined}
+          onChange={event => onChange('grams', event.target.value)} />
+      </label>
+      {clarification && <p className="ingredient-hint" id={hintId}><strong>Check ingredient.</strong> {clarification}</p>}
+      {item.grams === null && !item.nutritionPer100g && <small className="ingredient-hint">{labels.missingNutrition}</small>}
     </div>
   );
 }

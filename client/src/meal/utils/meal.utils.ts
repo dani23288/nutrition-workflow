@@ -1,36 +1,35 @@
 import type { AnalysisQuota } from '../../../../shared/diary/diary.types';
-import type { Ingredient, MealEstimate } from '../../../../shared/meal/meal.types';
+import type { MealEstimate } from '../../../../shared/meal/meal.types';
 import { nutritionItemSchema } from '../../../../shared/nutrition/nutrition.schema';
 import type { NutritionItemInput, Nutrients } from '../../../../shared/nutrition/nutrition.types';
-import { nutritionLabel } from '../../nutrition.utils';
-import { inputLabels, labels } from '../consts/meal.consts';
-import type { IngredientDraft, IngredientNameChange, Mode } from '../types/meal.types';
+import { labels } from '../consts/meal.consts';
+import type { IngredientDraft, IngredientNameChange } from '../types/meal.types';
 
-export function amountLabel(grams: number | null, original: Ingredient): string {
-  if (grams === null) return labels.missing;
-  if (grams !== original.grams) return labels.edited;
-  if (original.amountSource === 'stated') return labels.stated;
-  return labels.estimated;
-}
-
-export function saveStatus(saving: boolean, totals: Nutrients | null): string {
-  if (saving) return labels.saving;
-  return totals ? nutritionLabel(totals) : labels.incomplete;
-}
-
-export function analysisLabel(mode: Mode, busy: boolean, retry = false): string {
-  const subject = inputLabels[mode];
-  if (busy) return labels.analyzing + ' ' + subject + '…';
-  return (retry ? labels.retry : labels.analyze) + ' ' + subject;
+function needsInitialClarification(item: MealEstimate['items'][number]): boolean {
+  return item.needsClarification || item.grams === null || item.nutritionPer100g === null;
 }
 
 export function toIngredientDrafts(estimate: MealEstimate): IngredientDraft[] {
-  return estimate.items.map(original => ({
-    original,
-    analysis: { name: original.name, nutritionPer100g: original.nutritionPer100g },
-    name: original.name,
-    grams: original.grams?.toString() ?? '',
-  }));
+  return [...estimate.items]
+    .sort((first, second) => Number(needsInitialClarification(second)) - Number(needsInitialClarification(first)))
+    .map(original => ({
+      original,
+      analysis: { name: original.name, nutritionPer100g: original.nutritionPer100g },
+      name: original.name,
+      grams: original.grams?.toString() ?? '',
+    }));
+}
+
+export function clarificationFor(draft: IngredientDraft, grams: number | null): string | undefined {
+  const { original, name, analysis } = draft;
+  if (grams === null) return original.grams === null && original.clarificationQuestion
+    ? original.clarificationQuestion
+    : labels.missing;
+  if (!analysis.nutritionPer100g) return labels.missingNutrition;
+  if (original.needsClarification && name.trim() === original.name && grams === original.grams
+    && analysis.nutritionPer100g === original.nutritionPer100g) {
+    return original.clarificationQuestion ?? labels.clarify;
+  }
 }
 
 export function hasValidIngredientName({ name }: IngredientDraft): boolean {
@@ -72,8 +71,4 @@ export function reviewedItems(draft: readonly IngredientDraft[]): NutritionItemI
 
 export function quotaLabel(quota: AnalysisQuota | null): string {
   return quota ? `${quota.remaining} of ${quota.limit} analyses left today` : labels.quotaUnavailable;
-}
-
-export function readyMessage(count: number): string {
-  return 'Estimate ready. ' + count + (count === 1 ? ' ingredient' : ' ingredients') + ' found.';
 }

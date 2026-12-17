@@ -1,40 +1,33 @@
 import { maxDescriptionLength } from '../../../../shared/meal/meal.consts';
 import { PhotoInput } from './PhotoInput';
-import { modes } from '../consts/meal.consts';
-import type { MealInputProps } from '../types/meal.types';
-import { analysisLabel } from '../utils/meal.utils';
-import { useMealInput } from '../hooks/useMealInput';
+import type { ComposerProps } from '../types/meal.types';
 
-export function MealInput(props: MealInputProps) {
-  const { busy, error, analyze } = props;
-  const { mode, text, photo, disabled, input, select, describe, choose } = useMealInput(props);
+export function MealInput({ composer, busy, error, quotaReached, analyze }: ComposerProps) {
+  const { text, photo, input, describe, choose } = composer;
+  const hasDescription = Boolean(text.trim());
   return (
     <form className="meal-input" onSubmit={event => {
       event.preventDefault();
-      if (input && !disabled) void analyze(input);
+      if (input && !busy && !quotaReached) void analyze(input);
     }}>
-      <fieldset disabled={disabled}>
-        <div className="switch" role="group" aria-label="Meal input">
-          {modes.map(option => (
-            <button type="button" key={option} aria-pressed={mode === option} onClick={() => select(option)}>
-              {option === 'text' ? 'Description' : 'Photo'}
-            </button>
-          ))}
+      <fieldset disabled={busy}>
+        <textarea dir="auto" aria-label="Meal description" maxLength={maxDescriptionLength} disabled={!!photo}
+          placeholder={photo ? 'Remove the photo to write a description.' : 'Describe your meal…'}
+          value={text} onChange={event => describe(event.target.value)} />
+        <div className="composer-toolbar">
+          <PhotoInput photo={photo} disabled={hasDescription} onChange={choose} />
+          <button type="submit" className="primary" disabled={!input || quotaReached}>
+            {busy ? 'Analyzing…' : error?.retryable ? 'Retry analysis' : 'Analyze meal'}
+          </button>
         </div>
-        {mode === 'text' ? (
-          <textarea dir="auto" aria-label="Meal description" maxLength={maxDescriptionLength}
-            placeholder="Two eggs, half an avocado and a slice of toast…"
-            value={text} onChange={event => describe(event.target.value)} />
-        ) : <PhotoInput photo={photo} onChange={choose} />}
+        {hasDescription && (
+          <div className="source-guidance subtle">
+            <span>Clear the description to add a photo.</span>
+            <button type="button" onClick={() => describe('')}>Clear description</button>
+          </div>
+        )}
       </fieldset>
-      <div className="actions">
-        <small>{mode === 'text' ? 'English, Hebrew or both' : 'Photo sent to Gemini for analysis'}</small>
-        <button type="submit" className="submit" disabled={disabled || !input}>
-          {analysisLabel(mode, busy, error?.retryable)}
-          <span aria-hidden="true">→</span>
-        </button>
-      </div>
-      {busy && <span role="status" className="sr-only">{analysisLabel(mode, true)}</span>}
+      {busy && <p className="sr-only" role="status">Analyzing meal…</p>}
       {error && <p role="alert">{error.message}</p>}
     </form>
   );

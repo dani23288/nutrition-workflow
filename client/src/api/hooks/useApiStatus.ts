@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { healthAvailable } from '../api/meal-api';
+import { healthAvailable } from '../meal-api';
 
 export function useApiStatus() {
   const [unavailable, setUnavailable] = useState(false);
