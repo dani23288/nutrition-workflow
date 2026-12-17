@@ -86,7 +86,7 @@ function grams(index) {
 }
 
 test('labels each portion, analysis, save, and quota state', async () => {
-  const { amountLabel, analysisLabel, saveStatus, quotaLabel } = await vite.ssrLoadModule('/src/meal/meal.utils.ts');
+  const { amountLabel, analysisLabel, saveStatus, quotaLabel } = await vite.ssrLoadModule('/src/meal/utils/meal.utils.ts');
   assert.equal(amountLabel(null, item), 'Enter a positive amount');
   assert.equal(amountLabel(70, item), 'Edited amount');
   assert.equal(amountLabel(100, { ...item, amountSource: 'stated' }), 'Stated amount');
