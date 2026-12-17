@@ -1,6 +1,6 @@
-import { photoAccept } from '../../../shared/photo/photo.consts';
-import type { PhotoProps } from './meal.types';
-import { usePhoto } from './usePhoto';
+import { photoAccept } from '../../../../shared/photo/photo.consts';
+import type { PhotoProps } from '../types/meal.types';
+import { usePhoto } from '../hooks/usePhoto';
 
 export function PhotoInput(props: PhotoProps) {
   const { photo } = props;

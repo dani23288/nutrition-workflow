@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { MealInputProps, Mode } from './meal.types';
+import type { MealInputProps, Mode } from '../types/meal.types';
 
 export function useMealInput({ locked, busy, clear }: MealInputProps) {
   const [mode, setMode] = useState<Mode>('text');

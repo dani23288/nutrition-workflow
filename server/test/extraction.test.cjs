@@ -56,6 +56,14 @@ function describeMeal(text) {
   });
 }
 
+function reanalyzeFoods(names) {
+  return fetch(endpoint.replace('/extract', '/reanalyze'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ names }),
+  });
+}
+
 function upload(bytes, { name = 'meal.png', type = 'image/png', text } = {}) {
   const body = new FormData();
   body.append('photo', new Blob([bytes], { type }), name);
@@ -211,6 +219,28 @@ test('returns the complete meal estimate with one Gemini call', async () => {
   assert.deepEqual(result.items[0].nutritionPer100g, rice.nutritionPer100g);
   assert.deepEqual(result.totals, ricePortion);
   assert.equal(requests.length, count + 1);
+});
+
+test('batches only indexed names and rejects mismatched, partial or ambiguous corrections', async () => {
+  const names = ['cooked rice', 'black beans', 'cooked rice'];
+  const entries = names.map((name, index) => ({ index, name }));
+  const items = entries.map(entry => ({ ...entry, nutritionPer100g: rice.nutritionPer100g }));
+  const count = requests.length;
+  respondWith(JSON.stringify({ items: items.toReversed() }));
+  const response = await reanalyzeFoods(names);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { nutritionPer100g: items.map(food => food.nutritionPer100g) });
+  assert.equal(requests.length, count + 1);
+  const request = requests.at(-1);
+  assert.deepEqual(JSON.parse(request.contents[0].parts[0].text), entries);
+  assert.equal(request.generationConfig.responseJsonSchema.properties.items.type, 'array');
+
+  for (const food of [items[0], { ...items[2], name: 'wrong food' }, { ...items[2], nutritionPer100g: null }]) {
+    respondWith(JSON.stringify({ items: [items[0], items[1], food] }));
+    assert.equal((await reanalyzeFoods(names)).status, 502);
+  }
+  respondWith(JSON.stringify({ items: items.slice(0, 2) }));
+  assert.equal((await reanalyzeFoods(names)).status, 502);
 });
 
 test('scales portion edits and keeps genuine zero values while withholding incomplete totals', () => {

@@ -1,24 +1,36 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import type { MealInput } from '../../../shared/meal/meal.types';
+import type { CorrectionRequest, CorrectionResponse, MealEstimate, MealInput } from '../../../shared/meal/meal.types';
 import { calculateNutrition } from '../../../shared/nutrition/nutrition.utils';
 import { DiaryStore } from '../diary/diary.store';
 import { GeminiClient } from './gemini.client';
 import { extractionErrors } from './extraction.errors';
-import { parseMeal } from './parse-meal.utils';
+import { dailyLimitError } from './extraction.consts';
+import { parseMeal, parseMealCorrection } from './parse-meal.utils';
 
 @Injectable()
 export class ExtractionService {
   constructor(private readonly gemini: GeminiClient, private readonly store: DiaryStore) {}
 
-  async extract(owner: string | undefined, input: MealInput) {
+  private async generateEstimate(owner: string | undefined, generate: () => Promise<string>): Promise<string> {
     this.gemini.ensureConfigured();
     if (owner && !await this.store.reserveEstimate(owner)) {
-      throw new HttpException('Daily estimate limit reached. Try again tomorrow (UTC).', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(dailyLimitError, HttpStatus.TOO_MANY_REQUESTS);
     }
-    const reply = await this.gemini.generate(input);
+    return generate();
+  }
+
+  async extractMeal(owner: string | undefined, input: MealInput): Promise<MealEstimate> {
+    const reply = await this.generateEstimate(owner, () => this.gemini.generate(input));
     const meal = parseMeal(reply, 'text' in input ? input.text : undefined);
     if (!meal) throw extractionErrors.invalidReply();
     if (!meal.items.length) throw extractionErrors.noFood();
     return calculateNutrition(meal.items);
+  }
+
+  async reAnalyzeMeal(owner: string | undefined, { names }: CorrectionRequest): Promise<CorrectionResponse> {
+    const reply = await this.generateEstimate(owner, () => this.gemini.estimateCorrections(names));
+    const nutritionPer100g = parseMealCorrection(reply, names);
+    if (!nutritionPer100g) throw extractionErrors.invalidCorrection();
+    return { nutritionPer100g };
   }
 }

@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
+import type { AnalysisQuota, DiaryMeals, SavedMeal } from '../../../shared/diary/diary.types';
 import { SaveKey } from './save-key.decorator';
 import { reviewedMealSchema } from '../../../shared/nutrition/nutrition.schema';
 import type { ReviewedMeal } from '../../../shared/nutrition/nutrition.types';
 import { MealAccessGuard } from '../access/meal-access.guard';
-import { DiaryPipe } from './diary.pipe';
+import { SchemaPipe } from '../validation/schema.pipe';
 import { dayQuery, saveId } from './diary.schema';
 import { DiaryService } from './diary.service';
 import type { DayQuery, OwnerRequest } from './diary.types';
@@ -16,17 +17,22 @@ export class DiaryController {
   @Get()
   list(
     @Req() request: OwnerRequest,
-    @Query(new DiaryPipe(dayQuery, 'Provide the start and end of a single local day.')) day: DayQuery,
-  ) {
+    @Query(new SchemaPipe(dayQuery, 'Provide the start and end of a single local day.')) day: DayQuery,
+  ): Promise<DiaryMeals> {
     return this.diary.list(request.mealOwner, day);
+  }
+
+  @Get('quota')
+  quota(@Req() request: OwnerRequest): Promise<AnalysisQuota> {
+    return this.diary.getQuota(request.mealOwner);
   }
 
   @Post()
   save(
     @Req() request: OwnerRequest,
-    @SaveKey(new DiaryPipe(saveId, 'Provide a valid save ID.')) key: string,
-    @Body(new DiaryPipe(reviewedMealSchema, 'Provide confirmed items.')) meal: ReviewedMeal,
-  ) {
-    return this.diary.save(request.mealOwner, key, meal);
+    @SaveKey(new SchemaPipe(saveId, 'Provide a valid save ID.')) key: string,
+    @Body(new SchemaPipe(reviewedMealSchema, 'Provide confirmed items.')) meal: ReviewedMeal,
+  ): Promise<SavedMeal> {
+    return this.diary.saveMeal(request.mealOwner, key, meal);
   }
 }

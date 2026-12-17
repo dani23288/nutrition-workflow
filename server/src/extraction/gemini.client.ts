@@ -1,9 +1,10 @@
 import { GoogleGenAI } from "@google/genai";
+import type { GenerateContentConfig } from "@google/genai";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Environment } from "../environment.types";
 import { extractionErrors, providerException } from "./extraction.errors";
-import { instructions, responseJsonSchema } from "./gemini.consts";
+import { correctionInstructions, correctionJsonSchema, instructions, responseJsonSchema } from "./gemini.consts";
 import type { MealInput } from "../../../shared/meal/meal.types";
 
 @Injectable()
@@ -29,21 +30,27 @@ export class GeminiClient {
 
   ensureConfigured() {
     if (!this.client) throw extractionErrors.missingKey();
+    return this.client;
   }
 
-  async generate(input: MealInput) {
-    this.ensureConfigured();
+  estimateCorrections(names: readonly string[]) {
+    const text = JSON.stringify(names.map((name, index) => ({ index, name })));
+    return this.generate({ text }, correctionInstructions, correctionJsonSchema);
+  }
+
+  async generate(input: MealInput, systemInstruction = instructions, jsonSchema: GenerateContentConfig['responseJsonSchema'] = responseJsonSchema) {
+    const client = this.ensureConfigured();
 
     const signal = AbortSignal.timeout(this.timeoutMs);
     let response;
     try {
-      response = await this.client!.models.generateContent({
+      response = await client.models.generateContent({
         model: this.model,
         contents: [{ role: "user", parts: [input] }],
         config: {
-          systemInstruction: instructions,
+          systemInstruction,
           responseMimeType: "application/json",
-          responseJsonSchema,
+          responseJsonSchema: jsonSchema,
           abortSignal: signal,
         },
       });

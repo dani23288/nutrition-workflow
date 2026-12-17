@@ -8,3 +8,8 @@ export const savedMealSchema = z.object({
   totals: nutrientsSchema,
 });
 export const diarySchema = z.array(savedMealSchema);
+
+export const analysisQuotaSchema = z.strictObject({
+  remaining: z.number().int().nonnegative(),
+  limit: z.number().int().positive(),
+});

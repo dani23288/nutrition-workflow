@@ -1,14 +1,18 @@
 import type { Meal } from '../../../shared/meal/meal.types';
 import { mealSchema } from '../../../shared/meal/meal.schema';
+import type { Nutrients } from '../../../shared/nutrition/nutrition.types';
+import { correctionReplySchema } from './extraction.schema';
 
-export function parseMeal(json: string, text?: string): Meal | null {
-  let value: unknown;
+function parseJson(json: string): unknown {
   try {
-    value = JSON.parse(json);
+    return JSON.parse(json);
   } catch {
     return null;
   }
-  const result = mealSchema.safeParse(value);
+}
+
+export function parseMeal(json: string, text?: string): Meal | null {
+  const result = mealSchema.safeParse(parseJson(json));
   if (!result.success) return null;
 
   for (const food of result.data.items) {
@@ -34,4 +38,16 @@ export function parseMeal(json: string, text?: string): Meal | null {
     return { ...food, needsClarification: clarificationQuestion !== null, clarificationQuestion };
   });
   return { items };
+}
+
+export function parseMealCorrection(json: string, names: readonly string[]): Nutrients[] | null {
+  const result = correctionReplySchema.safeParse(parseJson(json));
+  if (!result.success || result.data.items.length !== names.length) return null;
+
+  const byIndex = new Map(result.data.items.map(item => [item.index, item]));
+  const estimates = names.map((name, index) => {
+    const item = byIndex.get(index);
+    return item?.name === name ? item.nutritionPer100g : null;
+  });
+  return estimates.every(estimate => estimate !== null) ? estimates : null;
 }
