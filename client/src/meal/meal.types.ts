@@ -5,10 +5,14 @@ import type { modes } from './meal.consts';
 
 export type Mode = typeof modes[number];
 export type AnalysisError = { message: string; retryable: boolean };
-export type CorrectionState =
-  | { status: 'pending' }
-  | { status: 'error'; message: string };
-export type CorrectionStatus = CorrectionState['status'];
+export type CorrectionStatus = 'pending' | 'error';
+type CorrectionStateByStatus = {
+  pending: {};
+  error: { message: string };
+};
+export type CorrectionState = {
+  [Status in CorrectionStatus]: { status: Status } & CorrectionStateByStatus[Status];
+}[CorrectionStatus];
 export type IngredientField = 'name' | 'grams';
 export type IngredientAnalysis = { name: string; nutritionPer100g: Nutrients | null };
 export type IngredientNameChange = { index: number; name: string };
@@ -20,11 +24,16 @@ export type IngredientDraft = {
 };
 export type QuotaRead = { authorization: string; quota: AnalysisQuota | null };
 export type SaveAttempt = { id: string; meal: ReviewedMeal };
-export type SaveState =
-  | { status: 'editing'; error?: string }
-  | { status: 'saving'; attempt: SaveAttempt }
-  | { status: 'retry'; attempt: SaveAttempt; error: string }
-  | { status: 'saved' };
+export type SaveStatus = 'editing' | 'saving' | 'retry' | 'saved';
+type SaveStateByStatus = {
+  editing: { error?: string };
+  saving: { attempt: SaveAttempt };
+  retry: { attempt: SaveAttempt; error: string };
+  saved: {};
+};
+export type SaveState = {
+  [Status in SaveStatus]: { status: Status } & SaveStateByStatus[Status];
+}[SaveStatus];
 
 type WorkflowControls = { locked: boolean; clear: () => void };
 export type MealInputProps = WorkflowControls & {
