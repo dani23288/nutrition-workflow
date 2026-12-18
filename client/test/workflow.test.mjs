@@ -202,6 +202,7 @@ test('edits grams locally, counts reverted names as unchanged and saves a rename
   assert.ok(button('Re-analyze').disabled);
   await edit(grams(1), '150');
   assert.match(reviewTotal(), /150 kcal/);
+  assert.equal(find('.ingredient-nutrition').textContent, '150 kcal · 15 g protein · 22.5 g carbs · 0 g fat');
   assert.ok(button('Re-analyze').disabled);
   await edit(foodName(1), 'beans');
   assert.ok(button('Re-analyze').matches(':enabled'));
@@ -318,6 +319,12 @@ test('batches renamed foods and preserves the draft on failure and at the analys
 
   await click('Re-analyze');
   assert.match(reviewTotal(), /480 kcal/);
+  assert.deepEqual([...document.querySelectorAll('.ingredient-nutrition')].map(node => node.textContent), [
+    '70 kcal · 5 g protein · 7.5 g carbs · 0 g fat',
+    '120 kcal · 10 g protein · 15 g carbs · 0 g fat',
+    '140 kcal · 10 g protein · 15 g carbs · 0 g fat',
+    '150 kcal · 15 g protein · 22.5 g carbs · 0 g fat',
+  ]);
   assert.ok(button('Re-analyze').disabled);
   assert.equal(find(grams(1)).value, '50');
   assert.equal(find(grams(4)).value, '150');
@@ -360,6 +367,7 @@ test('an unchanged food with missing nutrition needs clarification and a complet
   assert.ok(button('Save').disabled);
   assert.ok(button('Re-analyze').disabled);
   assert.match(find('.review-item').textContent, /Clarify the food name/);
+  assert.equal(find('.ingredient-nutrition').textContent, 'Nutrition estimate unavailable for this portion.');
   assert.deepEqual(requests, []);
   await edit(foodName(1), ' ');
   assert.match(find('.ingredients').textContent, /Enter a name for each food/);
@@ -370,6 +378,7 @@ test('an unchanged food with missing nutrition needs clarification and a complet
   assert.ok(button('Save').disabled);
   await edit(grams(1), '50');
   assert.match(reviewTotal(), /50 kcal/);
+  assert.equal(find('.ingredient-nutrition').textContent, '50 kcal · 5 g protein · 7.5 g carbs · 0 g fat');
   await click('Save');
   assert.deepEqual(saves, [{ items: [{ name: 'cooked rice', grams: 50, nutritionPer100g: totals }] }]);
 });
