@@ -1,4 +1,5 @@
 import { maxNameLength } from '../../../../shared/meal/meal.consts';
+import { nutritionLabel } from '../../nutrition.utils';
 import { labels } from '../consts/meal.consts';
 import type { IngredientProps } from '../types/meal.types';
 import { clarificationFor } from '../utils/meal.utils';
@@ -21,6 +22,9 @@ export function IngredientReview({ draft, item, index, onChange }: IngredientPro
           aria-describedby={clarification ? hintId : undefined}
           onChange={event => onChange('grams', event.target.value)} />
       </label>
+      <p className="ingredient-nutrition measurement">
+        {item.nutrition ? nutritionLabel(item.nutrition) : labels.ingredientNutritionUnavailable}
+      </p>
       {clarification && <p className="ingredient-hint" id={hintId}><strong>Check ingredient.</strong> {clarification}</p>}
       {item.grams === null && !item.nutritionPer100g && <small className="ingredient-hint">{labels.missingNutrition}</small>}
     </div>
